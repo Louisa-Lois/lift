@@ -7,7 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "prepare": "lefthook install",
+    "prepare": "lefthook install || exit 0",
     "dev": "turbo run dev",
     "build": "turbo run build",
     "lint": "biome check .",

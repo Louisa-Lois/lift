@@ -7,9 +7,9 @@ pre-commit:
   parallel: true
   commands:
     biome:
-      glob: "*.{js,jsx,ts,tsx,json,jsonc}"
-      run: pnpm biome check --write {staged_files}
+      glob: "*.{js,jsx,ts,tsx,json,jsonc,css}"
+      run: pnpm biome check --write --no-errors-on-unmatched {staged_files}
       stage_fixed: true
     typecheck-changed:
       # Only typechecks packages touched since the last commit — not the whole repo.
-      run: pnpm turbo run typecheck --filter='...[HEAD^1]'
+      run: pnpm turbo run typecheck --filter='...[HEAD]'
