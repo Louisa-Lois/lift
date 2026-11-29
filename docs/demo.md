@@ -2,12 +2,10 @@
 
 Owned by WS5 (QA-07, v1 by Nov 22; QA-09 wires this into Playwright by Nov 28).
 
-> **Note on this v1:** I don't have the original written proposal in the repo to copy the eight
-> steps from verbatim, so this draft reconstructs them from what the product actually does
-> (PRDs, `start-here.md`'s dates, and the code itself) — sign in, AI plan, deploy, variables,
-> rollback, autofix, live editor, CLI. Walk through it once with Hakim and fix the exact wording,
-> order, and timings against the real proposal and against how the app actually behaves once
-> rehearsed.
+> **Note on this v1:** This is the QA-07 demo script draft. The eight steps cover sign-in,
+> AI planning, deployment, variables and databases, rollback, AI autofix, the live editor,
+> and CLI usage. The sequence, wording, and timings must be confirmed with Hakim during
+> rehearsal against the original proposal and the actual application behaviour
 
 A fallback account (`demo-fallback`) holds a project already parked at the state each step needs,
 so any single failure on stage can skip straight to the next one.
@@ -25,12 +23,18 @@ so any single failure on stage can skip straight to the next one.
 
 ## Rehearsal
 
-- `pnpm demo:check` runs these same eight steps as a Playwright test (QA-06 for steps 1–5,
-  QA-09 adds 6–8) against staging.
-- From Nov 24: one full human run plus `pnpm demo:check`, daily. Three green runs in a row
-  before Dec 2.
+- Confirm the eight demo steps, sequence, wording, and timings with Hakim against
+  the original proposal and the actual application behaviour.
+- Perform a full human rehearsal and record any issues or adjustments.
+- Run `pnpm demo:check` against staging once the QA-06 and QA-09 Playwright
+  implementation is available.
+- Record the results of each rehearsal and aim for three consecutive successful
+  automated runs before the final submission on Dec 2.
 
 ## Video
 
-Recorded Nov 30, 1080p, ~10 minutes, one continuous voice-over script read over the screen
-recording — not line-by-line pointing cues.
+- Planned recording date: Nov 30, 2026.
+- Resolution: 1080p.
+- Target duration: approximately 10 minutes.
+- Format: one continuous voice-over script over the screen recording.
+- Confirm the final demo flow during rehearsal before recording.
