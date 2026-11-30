@@ -1,5 +1,11 @@
-# The AI layer and evaluation results
+# AI layer and evaluation results
 
-<!-- Ask Lyse for: the final pass rate across the 30-case eval set (evals/repos.json), the
-     breakdown by category (healthy plans vs the three seeded failure types), and 1-2 examples
-     of a plan or autofix diagnosis that illustrate how it works. Numbers only — no vibes. -->
+Lift includes an AI planner that analyses a GitHub repository and generates a deployment plan. The evaluation framework was created to assess how accurately the planner identifies the services, service types, ports, start commands, databases and required environment variables in a repository.
+
+The evaluation runner uses pinned repository commits and compares the generated plans against expected plans. It records results for individual cases and counts API errors as unsuccessful cases. Unit tests also cover command comparison, plan scoring, response validation and error handling.
+
+The current evaluation runner focuses on healthy repository cases. It does not yet measure deployment success, autofix performance or resistance to prompt injection. These are important limitations when interpreting its results.
+
+**Evaluation results:** Lyse to provide the final evaluation figures, including the number of successful cases, overall plan accuracy and any relevant breakdowns. Do not insert unverified figures.
+
+See the [evaluation documentation](../../evals/README.md) for the methodology and instructions.
