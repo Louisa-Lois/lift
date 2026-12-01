@@ -26,6 +26,8 @@ import {
   EditorSession,
   type EditorSessionBody,
   EditorTree,
+  EditSuggestion,
+  type EditSuggestionBody,
 } from "./schemas/editor";
 import { isKnownProjectEvent } from "./schemas/event";
 import { GithubBranch, GithubFile, GithubRepo, GithubTree } from "./schemas/github";
@@ -354,6 +356,14 @@ export function createLiftClient(options: LiftClientOptions) {
       /** `POST /services/:id/editor/discard`: reloads the drafts (or `paths`) from the branch. */
       discard: (serviceId: string, body: z.input<typeof EditorDiscardBody> = {}) =>
         call("POST", `/services/${segment(serviceId)}/editor/discard`, EditorDiscardResponse, {
+          body,
+        }),
+      /**
+       * `POST /services/:id/editor/suggestions`: the assistant's rewrite of the selected code.
+       * Nothing changes until the editor applies it (up to a minute).
+       */
+      suggest: (serviceId: string, body: z.input<typeof EditSuggestionBody>) =>
+        call("POST", `/services/${segment(serviceId)}/editor/suggestions`, EditSuggestion, {
           body,
         }),
     },

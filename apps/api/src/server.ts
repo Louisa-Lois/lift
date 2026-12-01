@@ -23,6 +23,7 @@ import { cspReportRoutes } from "./routes/v1/csp-reports";
 import { databaseRoutes } from "./routes/v1/databases";
 import { deploymentRoutes } from "./routes/v1/deployments";
 import { editorRoutes } from "./routes/v1/editor";
+import { editorSuggestionRoutes } from "./routes/v1/editor-suggestions";
 import { eventRoutes } from "./routes/v1/events";
 import { githubRoutes } from "./routes/v1/github";
 import { healthRoutes } from "./routes/v1/health";
@@ -127,6 +128,7 @@ export function buildServer(env: Env, options: ServerOptions = {}) {
   app.register(databaseRoutes, { prefix: API_BASE_PATH, secretBox });
   app.register(webhookRoutes, { prefix: API_BASE_PATH, secretBox });
   app.register(cspReportRoutes, { prefix: API_BASE_PATH });
+  app.register(editorSuggestionRoutes, { prefix: API_BASE_PATH, agent });
   app.register(planRoutes, {
     prefix: API_BASE_PATH,
     github,

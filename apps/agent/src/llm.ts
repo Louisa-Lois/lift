@@ -33,6 +33,14 @@ export const JOBS = {
     maxTokens: 8_000,
     timeoutMs: 90_000,
   },
+  // The live editor's "Edit with AI": someone is waiting, so no thinking and a low effort.
+  edit: {
+    model: "claude-sonnet-5-5",
+    effort: "low",
+    thinking: "off",
+    maxTokens: 8_000,
+    timeoutMs: 40_000,
+  },
 } as const;
 export type Job = keyof typeof JOBS;
 

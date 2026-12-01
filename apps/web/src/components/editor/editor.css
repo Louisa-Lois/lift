@@ -26,3 +26,8 @@
   pointer-events: none;
   z-index: 10;
 }
+
+/* "Edit with AI": the selection the assistant is rewriting, until the dialog closes. */
+.lift-editor .lift-ai-pending {
+  background-color: color-mix(in oklab, var(--primary) 22%, transparent);
+}
