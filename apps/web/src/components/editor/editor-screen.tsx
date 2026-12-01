@@ -7,6 +7,7 @@ import {
   GitBranchIcon,
   LockIcon,
   MonitorIcon,
+  SparklesIcon,
   XIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -24,6 +25,8 @@ import { useMembers } from "@/lib/hooks/use-members";
 import { useProjectEvents } from "@/lib/hooks/use-project-events";
 import { useProject } from "@/lib/hooks/use-projects";
 import { cn } from "@/lib/utils";
+import type { AiEditRequest } from "./ai-edit";
+import { AiEditDialog } from "./ai-edit-dialog";
 import { ChangesRail } from "./changes-rail";
 import { CommitDialog } from "./commit-dialog";
 import { FileTree } from "./file-tree";
@@ -64,6 +67,9 @@ export function EditorScreen({ projectId, serviceId }: { projectId: string; serv
   const [states, setStates] = useState<Record<string, LiveFileState>>({});
   const [railOpen, setRailOpen] = useState(false);
   const [commitOpen, setCommitOpen] = useState(false);
+  // "Edit with AI": the toolbar button bumps the signal; the pane answers with the selection.
+  const [aiSignal, setAiSignal] = useState(0);
+  const [aiRequest, setAiRequest] = useState<AiEditRequest | null>(null);
   const router = useRouter();
   const me = useMe();
   const members = useMembers(projectId);
@@ -197,6 +203,18 @@ export function EditorScreen({ projectId, serviceId }: { projectId: string; serv
             </span>
           ) : null}
           <PresenceAvatars people={state?.people ?? []} />
+          {canEdit && active && !readOnly && !problem ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setAiSignal((count) => count + 1)}
+              title="Select code, then ⌘I or Ctrl+I"
+              className="hidden md:inline-flex"
+            >
+              <SparklesIcon aria-hidden="true" />
+              Edit with AI
+            </Button>
+          ) : null}
           <Button
             variant="outline"
             size="sm"
@@ -218,6 +236,13 @@ export function EditorScreen({ projectId, serviceId }: { projectId: string; serv
           ) : null}
         </div>
       </header>
+      {aiRequest ? (
+        <AiEditDialog
+          serviceId={serviceId}
+          request={aiRequest}
+          onClose={() => setAiRequest(null)}
+        />
+      ) : null}
       {commitOpen ? (
         <CommitDialog
           projectId={projectId}
@@ -310,6 +335,8 @@ export function EditorScreen({ projectId, serviceId }: { projectId: string; serv
                 paths={editable}
                 active={problem ? null : active}
                 onFileState={onFileState}
+                onAskAi={canEdit ? setAiRequest : undefined}
+                askAiSignal={aiSignal}
               />
             ) : null}
             {!active ? (

@@ -3,6 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import {
   AGENT_USER_HEADER,
   AgentPlanRequest,
+  EditSuggestionBody,
   ERROR_STATUS,
   type ErrorCode,
   LiftApiError,
@@ -11,6 +12,7 @@ import {
 } from "@lift/shared";
 import Fastify, { type FastifyInstance, type FastifyReply } from "fastify";
 import type { Budget } from "./budget";
+import { EDIT_TIME_MS, EditFailed, EditRefused, suggestEdit } from "./editor/edit";
 import type { Env } from "./env";
 import type { RepoReader } from "./lift-api";
 import { BudgetSpent, createLlm, type Model, newTask, TooManyCalls } from "./llm";
@@ -62,6 +64,13 @@ function problemFor(error: unknown, dailyBudget: number): Problem | null {
       `You've used today's AI budget for plans (${dailyBudget.toLocaleString("en-US")} input tokens). It resets at midnight UTC; you can still configure the service yourself.`,
     );
   }
+  if (error instanceof EditRefused) return new Problem("validation_failed", error.message);
+  if (error instanceof EditFailed) {
+    return new Problem(
+      "upstream_unavailable",
+      `The assistant couldn't make this edit: ${error.message}.`,
+    );
+  }
   if (error instanceof PlanFailed) {
     return new Problem(
       "upstream_unavailable",
@@ -86,8 +95,8 @@ function problemFor(error: unknown, dailyBudget: number): Problem | null {
 
 /**
  * The agent service is internal only: the API calls it with AGENT_SERVICE_TOKEN, and it never
- * sits behind the public router. `POST /plans` (AI-03) is here; chat and approvals come later
- * (docs/prd/03-ai-agent.md).
+ * sits behind the public router. `POST /plans` (AI-03) and `POST /edits` (the live editor's
+ * "Edit with AI") are here; chat and approvals come later (docs/prd/03-ai-agent.md).
  */
 export function buildServer(
   env: Pick<Env, "LOG_LEVEL" | "AGENT_SERVICE_TOKEN" | "AGENT_DAILY_TOKEN_BUDGET">,
@@ -152,6 +161,41 @@ export function buildServer(
       body.data,
       task,
     );
+  });
+
+  app.post("/edits", async (request) => {
+    const userId = UserId.safeParse(request.headers[AGENT_USER_HEADER.toLowerCase()]);
+    if (!userId.success) {
+      throw new Problem("validation_failed", `Send ${AGENT_USER_HEADER} with the user's ID.`);
+    }
+    const body = EditSuggestionBody.safeParse(request.body);
+    if (!body.success) {
+      throw new Problem(
+        "validation_failed",
+        "Send the path, an instruction, and a selection within the limits.",
+      );
+    }
+    if (!llm) {
+      throw new Problem(
+        "upstream_unavailable",
+        "The assistant isn't set up on this server (ANTHROPIC_API_KEY is missing).",
+      );
+    }
+    try {
+      return await suggestEdit(
+        { llm, prompts: deps.prompts },
+        body.data,
+        newTask({ kind: "user", id: userId.data }, EDIT_TIME_MS),
+      );
+    } catch (error) {
+      if (error instanceof BudgetSpent) {
+        throw new Problem(
+          "rate_limited",
+          `You've used today's AI budget (${env.AGENT_DAILY_TOKEN_BUDGET.toLocaleString("en-US")} input tokens). It resets at midnight UTC; you can still edit the code yourself.`,
+        );
+      }
+      throw error;
+    }
   });
 
   return app;

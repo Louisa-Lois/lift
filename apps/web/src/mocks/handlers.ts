@@ -15,6 +15,7 @@ import {
   EditorCommitBody,
   EditorDiscardBody,
   EditorSessionBody,
+  EditSuggestionBody,
   editorDocumentName,
   ID_PREFIXES,
   type LogEntry,
@@ -616,6 +617,16 @@ export const handlers = [
         return;
       }
       send(`event: end\ndata: ${JSON.stringify({ status })}\n\n`);
+    });
+  }),
+  // "Edit with AI": a canned suggestion after a moment, so the dialog works without a model.
+  http.post(api("/services/:serviceId/editor/suggestions"), async ({ request }) => {
+    const body = EditSuggestionBody.parse(await request.json());
+    await pause(1_200);
+    const ending = body.selection.endsWith("\n") ? "\n" : "";
+    return HttpResponse.json({
+      replacement: `// ${body.instruction}\n${body.selection.replace(/\n$/, "")}${ending}`,
+      summary: "A mock suggestion: the instruction, added above the code as a comment.",
     });
   }),
   // BE-12: what the demo's apps printed, and a new request line every two seconds while you watch.
