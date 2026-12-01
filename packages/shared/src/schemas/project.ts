@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { DeploymentStatus, ProjectRole } from "../enums";
-import { ProjectId, ServiceId, UserId } from "../ids";
-import { ResourceName, Slug, Timestamp } from "./common";
+import { DatabaseId, ProjectId, ServiceId, UserId } from "../ids";
+import { ResourceName, Slug, Timestamp, VariableKey } from "./common";
 import { Database } from "./database";
 import { Service } from "./service";
 
@@ -29,10 +29,24 @@ export const ProjectListItem = Project.extend({
 });
 export type ProjectListItem = z.infer<typeof ProjectListItem>;
 
+/**
+ * A service that gets a database's connection string (`key`, such as DATABASE_URL) as a
+ * variable Lift wrote: the project canvas draws a line between them (FE-06). A service whose
+ * user set that key themselves isn't connected.
+ */
+export const ProjectConnection = z.object({
+  serviceId: ServiceId,
+  databaseId: DatabaseId,
+  key: VariableKey,
+});
+export type ProjectConnection = z.infer<typeof ProjectConnection>;
+
 /** `GET /projects/:id`, and what `POST` and `PATCH` return. */
 export const ProjectDetail = Project.extend({
   services: z.array(Service),
   databases: z.array(Database),
+  /** Added with FE-06; an older answer without it has none. */
+  connections: z.array(ProjectConnection).default([]),
 });
 export type ProjectDetail = z.infer<typeof ProjectDetail>;
 

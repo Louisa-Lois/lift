@@ -19,8 +19,20 @@ const STATUS: Record<DatabaseStatus, { label: string; dot: string; pulse: boolea
   deleting: { label: "Deleting", dot: "bg-status-canceled", pulse: true },
 };
 
-/** A database on the project page (FE-08): name, status, what it gives the services. */
-export function DatabaseCard({ database, canEdit }: { database: Database; canEdit: boolean }) {
+/**
+ * A database on the project page (FE-08): name, status, what it gives the services, and on the
+ * canvas (FE-06) how many use it. `data-canvas-node` is where the canvas's lines attach.
+ */
+export function DatabaseCard({
+  database,
+  canEdit,
+  usedBy,
+}: {
+  database: Database;
+  canEdit: boolean;
+  /** How many services get its connection string; left out, the card doesn't say. */
+  usedBy?: number;
+}) {
   const remove = useDeleteDatabase(database.projectId);
   const status = STATUS[database.status];
 
@@ -35,8 +47,12 @@ export function DatabaseCard({ database, canEdit }: { database: Database; canEdi
   }
 
   return (
-    <li className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border px-4 py-3">
-      <div className="flex min-w-0 flex-1 items-center gap-3">
+    <li
+      data-canvas-node={database.id}
+      className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border bg-card px-4 py-3"
+    >
+      {/* Wide enough to read before the buttons share its row; in a narrow column they wrap below. */}
+      <div className="flex min-w-0 flex-1 basis-60 items-center gap-3">
         <DatabaseIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex items-center gap-2">
@@ -61,6 +77,11 @@ export function DatabaseCard({ database, canEdit }: { database: Database; canEdi
                 ? "Lift couldn't create it. Delete it and add another."
                 : `${database.envVar} reaches the services once it's ready`}
           </span>
+          {usedBy !== undefined && database.status === "ready" ? (
+            <span className="text-muted-foreground text-xs">
+              Used by {usedBy === 1 ? "1 service" : `${usedBy} services`}
+            </span>
+          ) : null}
         </div>
       </div>
       {canEdit ? (

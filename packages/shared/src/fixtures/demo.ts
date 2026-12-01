@@ -404,6 +404,11 @@ export const project = ProjectDetail.parse({
   role: "owner",
   services: [services.web, services.api],
   databases: [database],
+  // Both services get main-db's DATABASE_URL (see `variables` below).
+  connections: [
+    { serviceId: services.web.id, databaseId: database.id, key: "DATABASE_URL" },
+    { serviceId: services.api.id, databaseId: database.id, key: "DATABASE_URL" },
+  ],
 });
 
 /** One item of `GET /projects`. */

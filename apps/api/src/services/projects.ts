@@ -4,6 +4,7 @@ import {
   newId,
   type Project,
   type ProjectBase,
+  type ProjectConnection,
   type ProjectDetail,
   type ProjectListItem,
   type ProjectRole,
@@ -39,7 +40,42 @@ export async function projectDetail(
 ): Promise<ProjectDetail> {
   const services = await serviceViews(db, await projectServices(db, project.id), appsDomain);
   const databases = (await projectDatabases(db, project.id)).map(toDatabase);
-  return { ...toProject(project, role), services, databases };
+  return {
+    ...toProject(project, role),
+    services,
+    databases,
+    connections: await projectConnections(
+      db,
+      services.map((service) => service.id),
+      databases.map((database) => database.id),
+    ),
+  };
+}
+
+/**
+ * Which service gets which database's connection string: the variables a database wrote (source
+ * `database`). A service whose user set the key themselves has a `user` variable instead, so no
+ * line; deleting a database deletes its variables, and with them its lines.
+ */
+async function projectConnections(
+  db: Db,
+  serviceIds: string[],
+  databaseIds: string[],
+): Promise<ProjectConnection[]> {
+  if (serviceIds.length === 0 || databaseIds.length === 0) return [];
+  const v = schema.variables;
+  const rows = await db
+    .select({ serviceId: v.serviceId, databaseId: v.databaseId, key: v.key })
+    .from(v)
+    .where(
+      and(
+        eq(v.source, "database"),
+        inArray(v.serviceId, serviceIds),
+        inArray(v.databaseId, databaseIds),
+      ),
+    )
+    .orderBy(v.serviceId, v.key);
+  return rows.flatMap((row) => (row.databaseId ? [{ ...row, databaseId: row.databaseId }] : []));
 }
 
 /**

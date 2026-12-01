@@ -9,17 +9,21 @@ import { useCreateDatabase } from "@/lib/hooks/use-databases";
 import { showProblem } from "@/lib/problems";
 
 /**
- * The project's databases (FE-08) until FE-06's canvas: "Add Postgres", then a card that follows
- * the project stream from provisioning to ready. One per project; Redis comes later.
+ * The project's databases (FE-08), the canvas's right-hand column (FE-06): "Add Postgres", then a
+ * card that follows the project stream from provisioning to ready. One per project; Redis comes
+ * later.
  */
 export function DatabasesSection({
   projectId,
   databases,
   canEdit,
+  usedBy,
 }: {
   projectId: string;
   databases: Database[];
   canEdit: boolean;
+  /** How many services use each database, by its ID (the canvas's connections). */
+  usedBy?: Record<string, number>;
 }) {
   const create = useCreateDatabase(projectId);
   const hasPostgres = databases.some((database) => database.type === "postgres");
@@ -56,7 +60,12 @@ export function DatabasesSection({
       ) : (
         <ul className="flex flex-col gap-3">
           {databases.map((database) => (
-            <DatabaseCard key={database.id} database={database} canEdit={canEdit} />
+            <DatabaseCard
+              key={database.id}
+              database={database}
+              canEdit={canEdit}
+              usedBy={usedBy ? (usedBy[database.id] ?? 0) : undefined}
+            />
           ))}
         </ul>
       )}

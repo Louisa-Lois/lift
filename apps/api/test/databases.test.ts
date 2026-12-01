@@ -227,6 +227,10 @@ describe("a project's Postgres database", () => {
     expect(detail.databases).toEqual([
       expect.objectContaining({ id: created.id, status: "ready", host: "lift-pg", port: 5432 }),
     ]);
+    // The canvas draws a line for each service the database's URL went to, not the one that kept its own.
+    expect(detail.connections).toEqual([
+      { serviceId: plain.id, databaseId: created.id, key: "DATABASE_URL" },
+    ]);
 
     // A service added later gets it too, and a repeated report changes nothing.
     const later = await newService(projectId);
@@ -236,6 +240,10 @@ describe("a project's Postgres database", () => {
     const before = (await eventsOf(projectId, "variables.changed")).length;
     expect((await ready(created.id)).statusCode).toBe(200);
     expect((await eventsOf(projectId, "variables.changed")).length).toBe(before);
+    const now = ProjectDetail.parse((await call("GET", `/projects/${projectId}`)).json());
+    expect(now.connections.map((link) => link.serviceId).sort()).toEqual(
+      [plain.id, later.id].sort(),
+    );
   });
 
   it("shows its credentials to editors once it's ready", async () => {

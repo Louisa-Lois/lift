@@ -14,7 +14,9 @@ The dashboard and the live editor (Next.js App Router). **Owner:** WS2 Front end
 - Every request goes through the typed client in `src/lib/api.ts`; forms validate with the shared Zod schemas, and the API's field errors land on their inputs.
 - `NEXT_PUBLIC_USE_MOCKS=1` answers from `@lift/shared/fixtures` (src/mocks).
 - In development, `/api/*` on this origin is proxied to the API on port 4000, so the session cookie works without CORS; `@lift/shared` is compiled through `transpilePackages`.
-**Next:** FE-06 (the project canvas and the service panel), then variables, databases and settings.
+**Project page (FE-06):** a canvas of the project's services and databases on a dotted grid, with a line from each service to the database whose connection string it gets (`ProjectDetail.connections`). Statuses stay live through the project stream, a line moves while its service deploys, and a card opens the service panel (`?service=&tab=`).
+
+**Next:** metrics charts and the activity rail.
 
 | Command | What it does |
 | --- | --- |
