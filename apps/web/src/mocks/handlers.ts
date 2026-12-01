@@ -617,6 +617,32 @@ export const handlers = [
       send(`event: end\ndata: ${JSON.stringify({ status })}\n\n`);
     });
   }),
+  // BE-12: what the demo's apps printed, and a new request line every two seconds while you watch.
+  http.get(api("/services/:serviceId/logs"), ({ params, request }) => {
+    const query = new URL(request.url).searchParams;
+    const limit = Number(query.get("limit") ?? 500);
+    const q = query.get("q")?.toLowerCase();
+    const lines = (fixtures.runtimeLogs[String(params.serviceId)] ?? []).filter(
+      (entry) => !q || entry.line.toLowerCase().includes(q),
+    );
+    return HttpResponse.json({ data: lines.slice(-limit) });
+  }),
+  http.get(api("/services/:serviceId/logs/stream"), ({ request }) =>
+    eventStream(request.signal, async (send) => {
+      const requests = ["GET / 200 in 8ms", "GET /api/health 200 in 1ms", "GET / 304 in 3ms"];
+      for (let sequence = 0; !request.signal.aborted; sequence += 1) {
+        await pause(2_000);
+        if (request.signal.aborted) return;
+        const now = Date.now();
+        const line = {
+          ts: new Date(now).toISOString(),
+          stream: "runtime",
+          line: requests[sequence % requests.length],
+        };
+        send(`id: ${now}-${sequence}\nevent: log\ndata: ${JSON.stringify(line)}\n\n`);
+      }
+    }),
+  ),
   // BE-15: members. Only logins of the fixture users "have signed in to Lift".
   http.get(api("/projects/:projectId/members"), ({ params }) =>
     HttpResponse.json(fixtures.page(membersByProject.get(String(params.projectId)) ?? [])),

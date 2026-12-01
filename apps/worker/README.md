@@ -2,7 +2,7 @@
 
 Runs on the worker VM: consumes the build, deploy and ops queues, builds images with Railpack on BuildKit, runs app containers with limits behind Traefik, ships logs and metrics, provisions databases and reconciles what should be running. **Owner:** WS4 Infrastructure & worker. **Spec:** [docs/prd/04-infrastructure.md](../../docs/prd/04-infrastructure.md).
 
-**Today:** the build job (INF-04) and the deploy job (INF-05).
+**Today:** the build job (INF-04), the deploy job (INF-05), databases (INF-10) and runtime log shipping (the log half of INF-09).
 - **Build** (`lift-build`, one at a time by default, `BUILD_CONCURRENCY`):
   - It reports `building`, fetches the build context from the API, clones exactly the commit, builds `lift/{serviceId}:{deploymentId}` with Railpack through BuildKit, checks Docker has the image, and reports `deploying`.
   - On failure it reports `failed` with `clone_failed`, `build_failed`, or `build_timeout` after 15 minutes.
@@ -20,9 +20,10 @@ Runs on the worker VM: consumes the build, deploy and ops queues, builds images 
 - **Databases (INF-10):** `provision_db` fetches the credentials from `provision-context`, then, as lift-pg's superuser (`LIFT_PG_URL`), creates a role and a database both named after the database ID. The role gets a SCRAM verifier, never the password, and PUBLIC loses CONNECT on its database, on `postgres` and on `template1`, so one project's credentials can't reach another's data. lift-pg then joins the project's network, and the worker reports `ready` at `lift-pg:5432`. `deprovision_db` drops both and takes lift-pg off the network. On the VM, `infra/compose/lift-pg/pg_hba.conf` also lets the superuser in only from lift-system, and each role only into its own database.
 - **Stop and restart:** a canceled deployment's `stop` aborts its build through a registry the build and ops workers share (git or Railpack gets SIGTERM, then SIGKILL after 10 s; the build directory is still deleted), or else stops and removes its containers. `restart` restarts the deployment's container and waits for it to run again.
 - **Logs:** every line goes to `logs:dep:{deploymentId}` before the report that ends the stage, scrubbed of the clone token and cut at 8 KB. Variable values of 8 characters or more are scrubbed too, in build lines and in a crashing app's last lines, except plain words like `production`.
+- **Runtime logs (INF-09):** `runtime-logs.ts` lists Lift's app containers (label `lift.service`) every 5 seconds and follows each running one through Docker (`follow` and `timestamps`, no timeout). Its lines go to `logs:svc:{serviceId}` as `runtime` entries, with Docker's own time and a `deployment` field, scrubbed and cut like the deploy log; the API's Logs routes (BE-12) read them. A container it never shipped starts from its last 200 lines. After a worker restart it resumes each container just after the last line it shipped from that deployment, so a redeploy's overlap or a restart neither drops nor repeats a line.
 - **409s:** a 409 from the API means the deployment moved on (canceled, or failed by the backstop), so the job stops quietly and removes anything it created.
 
-**Next:** INF-11 (hardening) before anyone outside the team can deploy; then INF-09 (runtime logs and metrics), INF-10 (databases) and INF-12 (reconciliation).
+**Next:** INF-09's metrics loop, INF-12 (reconciliation) and INF-13 (Dockerfile builds).
 
 **Tools the build job runs.** The worker image has them; on your Mac, install them once. The worker checks for them at startup: in production a missing tool stops it, in development it only warns.
 - git, which macOS has.

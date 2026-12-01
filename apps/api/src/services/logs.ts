@@ -94,6 +94,74 @@ export async function logSnapshot(
     .slice(-tail);
 }
 
+/** A runtime search looks back over this many lines: about what the stream keeps (PRD 01). */
+export const RUNTIME_SEARCH_LINES = REDIS_STREAMS.serviceLogs.maxLength;
+/** Entries read per round trip while searching. */
+const SEARCH_PAGE = 1_000;
+/**
+ * Lines from two containers (a redeploy's overlap) or a late batch can arrive a little out of time
+ * order, so a `since` search stops only at a line this much older than `since`.
+ */
+const SINCE_SKEW_MS = 10_000;
+
+/**
+ * `GET /services/:id/logs?since=&q=&limit=` (BE-12): what the running app printed, read from
+ * `logs:svc:{serviceId}` (the worker's runtime shipper writes it). Without filters, the newest
+ * `limit` lines. With `q`, the newest `limit` lines containing it, ignoring case, among the last
+ * 20,000; with `since`, only lines printed at or after it. Oldest first, like every snapshot.
+ */
+export async function serviceLogSnapshot(
+  redis: Redis,
+  serviceId: string,
+  query: { since?: string; q?: string; limit: number },
+): Promise<LogEntry[]> {
+  const key = REDIS_STREAMS.serviceLogs.key(serviceId);
+  const lineOf = ([id, list]: [string, string[]]): LogEntry | null => {
+    const read = readEntry(id, fieldsOf(list));
+    return read?.kind === "line" ? read.entry : null;
+  };
+  if (!query.q && !query.since) {
+    const newest = await redis.xrevrange(key, "+", "-", "COUNT", query.limit);
+    return newest.reverse().flatMap((entry) => lineOf(entry) ?? []);
+  }
+
+  const needle = query.q?.toLowerCase();
+  const since = query.since ? Date.parse(query.since) : null;
+  const found: LogEntry[] = [];
+  let before = "+";
+  for (let scanned = 0; scanned < RUNTIME_SEARCH_LINES && found.length < query.limit; ) {
+    const page = await redis.xrevrange(
+      key,
+      before,
+      "-",
+      "COUNT",
+      Math.min(SEARCH_PAGE, RUNTIME_SEARCH_LINES - scanned),
+    );
+    if (page.length === 0) break;
+    scanned += page.length;
+    let tooOld = false;
+    for (const entry of page) {
+      const line = lineOf(entry);
+      if (!line) continue;
+      if (since !== null) {
+        const printed = Date.parse(line.ts);
+        if (printed < since - SINCE_SKEW_MS) {
+          tooOld = true;
+          break;
+        }
+        if (printed < since) continue;
+      }
+      if (needle && !line.line.toLowerCase().includes(needle)) continue;
+      found.push(line);
+      if (found.length === query.limit) break;
+    }
+    if (tooOld) break;
+    // Exclusive: the next page starts just before this one's oldest entry.
+    before = `(${page.at(-1)?.[0]}`;
+  }
+  return found.reverse();
+}
+
 /** The last lines whose total size fits in `maxBytes`, joined as NDJSON. */
 function lastBytes(lines: string[], maxBytes: number): string {
   let size = 0;

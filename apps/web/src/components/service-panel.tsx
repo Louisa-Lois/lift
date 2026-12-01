@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { RestartServiceButton } from "@/components/deployment-actions";
 import { ServiceDeployments } from "@/components/service-deployments";
+import { ServiceLogs } from "@/components/service-logs";
 import { ServiceSettingsTab } from "@/components/service-settings-tab";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
@@ -19,13 +20,13 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { VariablesTab } from "@/components/variables-tab";
 
-const TABS = ["deployments", "variables", "settings"] as const;
+const TABS = ["deployments", "variables", "logs", "settings"] as const;
 type Tab = (typeof TABS)[number];
 
 /**
  * The service panel (docs/prd/02-frontend.md): a sheet over the project page that keeps the URL in
- * sync (`?service=&tab=`), so it can be shared. Deployments, Variables and Settings (autofix) for
- * now; FE-06 brings the canvas under it and the other tabs.
+ * sync (`?service=&tab=`), so it can be shared. Deployments, Variables, Logs (what the running app
+ * prints, FE-09) and Settings (autofix); FE-06 brings the canvas under it.
  */
 export function ServicePanel({ services, canEdit }: { services: Service[]; canEdit: boolean }) {
   const params = useSearchParams();
@@ -98,6 +99,7 @@ export function ServicePanel({ services, canEdit }: { services: Service[]; canEd
               <TabsList>
                 <TabsTrigger value="deployments">Deployments</TabsTrigger>
                 <TabsTrigger value="variables">Variables</TabsTrigger>
+                <TabsTrigger value="logs">Logs</TabsTrigger>
                 <TabsTrigger value="settings">Settings</TabsTrigger>
               </TabsList>
               <TabsContent value="deployments" className="mt-3 rounded-lg border">
@@ -109,6 +111,9 @@ export function ServicePanel({ services, canEdit }: { services: Service[]; canEd
                   canEdit={canEdit}
                   onDeployed={() => go({ service: service.id, tab: "deployments" })}
                 />
+              </TabsContent>
+              <TabsContent value="logs" className="mt-3">
+                <ServiceLogs service={service} />
               </TabsContent>
               <TabsContent value="settings" className="mt-3">
                 <ServiceSettingsTab service={service} canEdit={canEdit} />

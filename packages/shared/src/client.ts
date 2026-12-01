@@ -5,6 +5,7 @@ import {
   LAST_EVENT_ID_HEADER,
   ProjectStreamData,
   type ProjectStreamEvent,
+  type ServiceLogStreamEvent,
   STREAM_PATHS,
 } from "./events";
 import {
@@ -194,6 +195,18 @@ export function createLiftClient(options: LiftClientOptions) {
     }
   }
 
+  async function* streamServiceLogs(
+    serviceId: string,
+    options?: StreamOptions,
+  ): AsyncGenerator<ServiceLogStreamEvent> {
+    const path = STREAM_PATHS.serviceLogs(segment(serviceId));
+    for await (const message of stream(path, options)) {
+      if (message.event === "log") {
+        yield { id: message.id, event: "log", data: check(LogLine, message.data, "GET", path) };
+      }
+    }
+  }
+
   async function* streamProjectEvents(
     projectId: string,
     options?: StreamOptions,
@@ -269,6 +282,17 @@ export function createLiftClient(options: LiftClientOptions) {
       /** `POST /services/:id/restart`: restarts the running container (202). */
       restart: (serviceId: string) =>
         call("POST", `/services/${segment(serviceId)}/restart`, Service),
+      /**
+       * `GET /services/:id/logs?since=&q=&limit=` (BE-12): what the running app printed, newest
+       * `limit` lines, oldest first. With `q`, only lines containing it, ignoring case.
+       */
+      logs: (serviceId: string, params: { since?: string; q?: string; limit?: number } = {}) =>
+        call("GET", `/services/${segment(serviceId)}/logs`, LogSnapshot, {
+          query: { since: params.since, q: params.q, limit: params.limit },
+        }),
+      /** `GET /services/:id/logs/stream`: `log` events as the app prints them (or after `lastEventId`). */
+      streamLogs: (serviceId: string, options?: StreamOptions) =>
+        streamServiceLogs(serviceId, options),
     },
 
     deployments: {
@@ -426,6 +450,7 @@ export function createLiftClient(options: LiftClientOptions) {
       githubSignIn: (next?: string) => url("/auth/github/start", { next }),
       deploymentLogStream: (deploymentId: string) =>
         url(STREAM_PATHS.deploymentLogs(segment(deploymentId))),
+      serviceLogStream: (serviceId: string) => url(STREAM_PATHS.serviceLogs(segment(serviceId))),
       projectEventStream: (projectId: string) =>
         url(STREAM_PATHS.projectEvents(segment(projectId))),
     },

@@ -13,6 +13,7 @@ import { createInternalApi } from "./internal-api";
 import { createLogSink } from "./log-sink";
 import { createLogger } from "./logger";
 import { processOp } from "./ops/process-ops";
+import { createRuntimeLogShipper } from "./runtime-logs";
 
 // The worker agent (docs/prd/04-infrastructure.md). INF-04 consumes the build queue; INF-05 the
 // deploy queue; INF-10 the ops queue; INF-09 ships logs and metrics; INF-12 reconciles.
@@ -122,9 +123,15 @@ async function start(env: Env): Promise<void> {
     );
     worker.on("error", (error) => log.error({ queue, err: error }, "queue error"));
   }
+  // INF-09's log half: what running apps print, for the dashboard's Logs tab (BE-12).
+  const runtimeLogs = createRuntimeLogShipper({ docker, redis: logRedis, log });
+  runtimeLogs.start();
+
   closers.push(
     () => Promise.all(workers.map((worker) => worker.close())),
     async () => {
+      // The shipper sends its last lines before the connection they go through closes.
+      await runtimeLogs.stop();
       queueRedis.disconnect();
       logRedis.disconnect();
       await pg?.end({ timeout: 5 });
