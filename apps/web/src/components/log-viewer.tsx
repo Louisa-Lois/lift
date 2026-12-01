@@ -33,19 +33,23 @@ function LogRow({ line, highlighted }: { line: LogEntry; highlighted: boolean })
 }
 
 /**
- * The build and deploy log (docs/prd/02-frontend.md, "Deployment page"): virtualised, so 50,000
- * lines scroll smoothly; follows new lines while you're at the bottom; "Jump to latest" when you
- * scrolled up; "Reconnecting…" while the stream is down.
+ * A log: a deployment's build and deploy lines (docs/prd/02-frontend.md, "Deployment page") or a
+ * service's runtime lines (the Logs tab). Virtualised, so 50,000 lines scroll smoothly; follows new
+ * lines while you're at the bottom; "Jump to latest" when you scrolled up; "Reconnecting…" while
+ * the stream is down.
  */
 export function LogViewer({
   lines,
   state,
   highlight = null,
+  emptyText,
 }: {
   lines: LogEntry[];
   state: LogStreamState;
   /** A line to show and mark (1 is the first), such as a diagnosis's evidence. */
   highlight?: number | null;
+  /** What to say when there are no lines and none are on their way. */
+  emptyText?: string;
 }) {
   const list = useRef<VirtuosoHandle>(null);
   const [atBottom, setAtBottom] = useState(true);
@@ -65,7 +69,9 @@ export function LogViewer({
       ) : null}
       {lines.length === 0 ? (
         <p className="p-4 font-sans text-muted-foreground text-sm">
-          {state === "ended" ? "This deployment has no log lines." : "Waiting for the first line…"}
+          {state === "ended" || (state === "live" && emptyText)
+            ? (emptyText ?? "This deployment has no log lines.")
+            : "Waiting for the first line…"}
         </p>
       ) : (
         <Virtuoso

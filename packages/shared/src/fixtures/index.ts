@@ -31,6 +31,7 @@ export { editorChanges, editorSession, editorTree } from "./editor";
 export { githubBranches, githubRepos } from "./github";
 export { fixtureIds } from "./ids";
 export { onboardingPlan } from "./plans";
+export { runtimeLogs } from "./runtime-log";
 export { apiTokens, createdApiToken } from "./tokens";
 
 /** Wraps a list the way list routes answer: `{ data, nextCursor }`. */

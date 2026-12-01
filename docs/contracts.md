@@ -194,7 +194,7 @@ Internal routes listen only on the control plane's private IP, never behind the 
 
 The collab server has two internal routes of its own, which only the API calls, at `COLLAB_URL` on the compose network, with `Authorization: Bearer {COLLAB_SECRET}`. It holds the live text of every open document (the database copy lags by up to 10 seconds), so the API reads and resets drafts through it: `POST /internal/documents/text` (`{ names }`: each document's text, unsaved edits included) and `POST /internal/documents/reset` (`{ documents: [{ name, text }] }`: replaces each document's text for everyone editing it). Both answer 404 to anything that came through Traefik. Their schemas are in `packages/shared/src/schemas/editor.ts`.
 
-**Logs** go straight from the worker into Redis Streams: `logs:dep:{deploymentId}` for build and deploy output (capped near 5,000 lines) and `logs:svc:{serviceId}` for runtime output (near 20,000 lines). Each entry has the fields `ts`, `stream` and `line`.
+**Logs** go straight from the worker into Redis Streams: `logs:dep:{deploymentId}` for build and deploy output (capped near 5,000 lines) and `logs:svc:{serviceId}` for runtime output (near 20,000 lines). Each entry has the fields `ts`, `stream` and `line`; runtime entries also carry `deployment`, the deployment whose container printed the line, which the worker uses to resume after a restart and readers may ignore.
 
 ## Environment, ports, local development and working rules
 

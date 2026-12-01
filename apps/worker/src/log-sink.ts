@@ -41,19 +41,34 @@ export function capLine(line: string): string {
   return `${cut} … (cut at 8 KB)`;
 }
 
+/** A batched writer to one Redis Stream of log lines. */
+export interface StreamSink {
+  /** Queues one line; it reaches Redis within 100 ms. `ts` is when it was printed (now by default). */
+  write(stream: LogStream, line: string, ts?: string): void;
+  /** Sends everything queued. */
+  flush(): Promise<void>;
+}
+
 /**
- * Writes a deployment's lines to `logs:dep:{deploymentId}` (fields `ts`, `stream`, `line`, about
- * 5,000 entries kept) in batches, in order. Every line is scrubbed of `secrets` and capped at
- * 8 KB first. Redis trouble is logged, never thrown: logs must not fail a build.
+ * Writes lines to one stream (fields `ts`, `stream`, `line`, plus any constant `fields`, about
+ * `maxLength` entries kept) in batches, in order. Every line is scrubbed of `secrets` and capped at
+ * 8 KB first. Redis trouble is logged, never thrown: logs must not fail a build or an app.
  */
-export function createLogSink(
+export function createStreamSink(
   redis: Redis,
-  deploymentId: string,
-  options: { secrets?: readonly string[]; log: Logger },
-): LogSink {
-  const stream = REDIS_STREAMS.deploymentLogs;
-  const key = stream.key(deploymentId);
+  target: { key: string; maxLength: number },
+  options: {
+    secrets?: readonly string[];
+    log: Logger;
+    /** Written with every entry, such as the deployment a runtime line came from. */
+    fields?: Record<string, string>;
+    /** Added to the warning when Redis fails. */
+    context?: Record<string, string>;
+  },
+): StreamSink {
+  const { key, maxLength } = target;
   const secrets = options.secrets ?? [];
+  const extra = Object.entries(options.fields ?? {}).flat();
   let queue: { ts: string; stream: LogStream; line: string }[] = [];
   let timer: NodeJS.Timeout | undefined;
   let sending: Promise<void> = Promise.resolve();
@@ -72,7 +87,7 @@ export function createLogSink(
           key,
           "MAXLEN",
           "~",
-          String(stream.maxLength),
+          String(maxLength),
           "*",
           "ts",
           entry.ts,
@@ -80,26 +95,45 @@ export function createLogSink(
           entry.stream,
           "line",
           entry.line,
+          ...extra,
         );
       }
       try {
         await pipeline.exec();
       } catch (error) {
-        options.log.warn({ err: error, deploymentId }, "couldn't write log lines");
+        options.log.warn({ err: error, ...options.context }, "couldn't write log lines");
       }
     });
     return sending;
   }
 
-  function write(source: LogStream, line: string): void {
-    queue.push({
-      ts: new Date().toISOString(),
-      stream: source,
-      line: capLine(scrub(line, secrets)),
-    });
+  function write(source: LogStream, line: string, ts = new Date().toISOString()): void {
+    queue.push({ ts, stream: source, line: capLine(scrub(line, secrets)) });
     if (queue.length >= MAX_BATCH) void send();
     else timer ??= setTimeout(() => void send(), FLUSH_MS);
   }
 
-  return { write, system: (line) => write("system", line), flush: send };
+  return { write, flush: send };
+}
+
+/**
+ * A deployment's build and deploy log, `logs:dep:{deploymentId}` (about 5,000 entries kept). The
+ * API appends the end marker when the deployment finishes.
+ */
+export function createLogSink(
+  redis: Redis,
+  deploymentId: string,
+  options: { secrets?: readonly string[]; log: Logger },
+): LogSink {
+  const stream = REDIS_STREAMS.deploymentLogs;
+  const sink = createStreamSink(
+    redis,
+    { key: stream.key(deploymentId), maxLength: stream.maxLength },
+    { secrets: options.secrets, log: options.log, context: { deploymentId } },
+  );
+  return {
+    write: (source, line) => sink.write(source, line),
+    system: (line) => sink.write("system", line),
+    flush: sink.flush,
+  };
 }
