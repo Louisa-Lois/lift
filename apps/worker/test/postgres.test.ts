@@ -69,7 +69,8 @@ afterAll(async () => {
   await admin.end({ timeout: 5 });
 });
 
-describe("a project's Postgres database", () => {
+// Each test creates a database and a role; with other suites on the same Postgres, that can pass 5 s.
+describe("a project's Postgres database", { timeout: 30_000 }, () => {
   it("lets its own role in, to create tables and keep data", async () => {
     await tryQuery(A, A.dbName, async (sql) => {
       await sql`create table orders (id int primary key)`;
