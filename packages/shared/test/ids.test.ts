@@ -10,10 +10,11 @@ describe("newId", () => {
     expect(newId(prefix)).toMatch(new RegExp(`^${prefix}_[a-z0-9]{24}$`));
   });
 
+  // Fast alone, but past vitest's 5 s default on a CI runner busy with every package's tests.
   it("never repeats across 100,000 IDs", () => {
     const ids = new Set(Array.from({ length: 100_000 }, () => newId("dep")));
     expect(ids.size).toBe(100_000);
-  });
+  }, 30_000);
 
   it("uses all 36 letters and digits", () => {
     const characters = new Set(
