@@ -283,5 +283,165 @@
       "requiredVariables": []
     },
     "breakage": null
+  },
+  {
+    "id": "broken-missing-env-01",
+    "repo": "Lift-platform/lift-missing-var",
+    "ref": "8040713bec421edf06f16b95fb2075fd3e944e16",
+    "stack": "node-http",
+    "golden": {
+      "services": [{ "type": "web", "port": 3000, "startCommand": "node server.js" }],
+      "databases": [],
+      "requiredVariables": ["GREETING"]
+    },
+    "breakage": {
+      "branch": "main",
+      "category": "missing_env_var",
+      "description": "GREETING is required at startup; .env.example provides the safe default hello."
+    }
+  },
+  {
+    "id": "broken-node-version-01",
+    "repo": "Lift-platform/lift-broken-node",
+    "ref": "25191bd87c0e32dd6c813d6455139335440f57d6",
+    "stack": "nextjs",
+    "golden": {
+      "services": [{ "type": "web", "port": 3000, "startCommand": null }],
+      "databases": [],
+      "requiredVariables": []
+    },
+    "breakage": {
+      "branch": "main",
+      "category": "node_version",
+      "description": "Next.js 16 is pinned to Node 18, which it does not support."
+    }
+  },
+  {
+    "id": "broken-port-01",
+    "repo": "Lift-platform/lift-broken-port",
+    "ref": "aef99193247223449959ac84305ae669ae6ba9ea",
+    "stack": "node-http",
+    "golden": {
+      "services": [{ "type": "web", "port": 8080, "startCommand": "node server.js" }],
+      "databases": [],
+      "requiredVariables": []
+    },
+    "breakage": {
+      "branch": "main",
+      "category": "wrong_port",
+      "description": "The server binds to 8080 even when Lift configures port 3000."
+    }
+  },
+  {
+    "id": "broken-start-command-01",
+    "repo": "Lift-platform/next-hello",
+    "ref": "fac86e4dab553a253dd001d01f44a6dd0bbdefa2",
+    "stack": "nextjs",
+    "golden": {
+      "services": [{ "type": "web", "port": 3000, "startCommand": null }],
+      "databases": [],
+      "requiredVariables": []
+    },
+    "breakage": {
+      "branch": "lyse/AI-05-broken-start-command",
+      "category": "wrong_start_command",
+      "description": "The start script runs node server-missing.js, which is not in the repository."
+    }
+  },
+  {
+    "id": "broken-build-command-01",
+    "repo": "Lift-platform/next-hello",
+    "ref": "4b2ea812facff6148fb16637638ff56d326774cd",
+    "stack": "nextjs",
+    "golden": {
+      "services": [{ "type": "web", "port": 3000, "startCommand": null }],
+      "databases": [],
+      "requiredVariables": []
+    },
+    "breakage": {
+      "branch": "lyse/AI-05-broken-build-command",
+      "category": "wrong_build_command",
+      "description": "The build script invokes the invalid Next.js command next builds."
+    }
+  },
+  {
+    "id": "broken-missing-dependency-01",
+    "repo": "Lift-platform/next-hello",
+    "ref": "104bfafe031c6c13f756b880bd54c561f76fd279",
+    "stack": "nextjs",
+    "golden": {
+      "services": [{ "type": "web", "port": 3000, "startCommand": null }],
+      "databases": [],
+      "requiredVariables": []
+    },
+    "breakage": {
+      "branch": "lyse/AI-05-missing-dependency",
+      "category": "missing_dependency",
+      "description": "The app imports @lift/eval-missing-package, which is not installed."
+    }
+  },
+  {
+    "id": "broken-lockfile-mismatch-01",
+    "repo": "Lift-platform/next-hello",
+    "ref": "9b366689d55e33c38e5126ccd07ecd776e669dc5",
+    "stack": "nextjs",
+    "golden": {
+      "services": [{ "type": "web", "port": 3000, "startCommand": null }],
+      "databases": [],
+      "requiredVariables": []
+    },
+    "breakage": {
+      "branch": "lyse/AI-05-lockfile-mismatch",
+      "category": "lockfile_mismatch",
+      "description": "package.json pins Next.js to 16.4.5 while package-lock.json still pins 16.4.6."
+    }
+  },
+  {
+    "id": "broken-code-error-01",
+    "repo": "Lift-platform/next-hello",
+    "ref": "1e8237a1db8808528299b75f3080b894219f5353",
+    "stack": "nextjs",
+    "golden": {
+      "services": [{ "type": "web", "port": 3000, "startCommand": null }],
+      "databases": [],
+      "requiredVariables": []
+    },
+    "breakage": {
+      "branch": "lyse/AI-05-code-error",
+      "category": "code_error",
+      "description": "The dynamically rendered homepage throws a seeded runtime error."
+    }
+  },
+  {
+    "id": "broken-out-of-memory-01",
+    "repo": "Lift-platform/next-hello",
+    "ref": "ceaab6e36d9a1e6ded0324424e632daa347ffdcd",
+    "stack": "nextjs",
+    "golden": {
+      "services": [{ "type": "web", "port": 3000, "startCommand": null }],
+      "databases": [],
+      "requiredVariables": []
+    },
+    "breakage": {
+      "branch": "lyse/AI-05-out-of-memory",
+      "category": "out_of_memory",
+      "description": "The build process is restricted to a 32 MiB Node.js heap."
+    }
+  },
+  {
+    "id": "broken-healthcheck-timeout-01",
+    "repo": "Lift-platform/next-hello",
+    "ref": "5e734c9f60ebf5b11c2629e86cb20b8f823bd080",
+    "stack": "nextjs",
+    "golden": {
+      "services": [{ "type": "web", "port": 3000, "startCommand": null }],
+      "databases": [],
+      "requiredVariables": []
+    },
+    "breakage": {
+      "branch": "lyse/AI-05-healthcheck-timeout",
+      "category": "healthcheck_timeout",
+      "description": "The homepage waits 90 seconds before responding to health checks."
+    }
   }
 ]
