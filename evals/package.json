@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "eval": "tsx run.ts",
+    "eval:attacks": "tsx run-attacks.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
