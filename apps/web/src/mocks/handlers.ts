@@ -252,6 +252,7 @@ export const handlers = [
       role: "owner",
       services: [],
       databases: [],
+      connections: [],
     };
     projects.unshift(project);
     return HttpResponse.json(project, { status: 201 });

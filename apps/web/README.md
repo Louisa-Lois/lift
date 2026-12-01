@@ -5,7 +5,7 @@ The dashboard and the live editor (Next.js App Router). **Owner:** WS2 Front end
 **Today:** the app shell, sign-in, the projects page, Deploy from GitHub, deployments with live logs (FE-01 to FE-05), variables (FE-07), databases (FE-08), runtime logs with search in the service panel's Logs tab (FE-09), and API tokens (part of FE-11).
 - Tailwind CSS v4 and shadcn/ui take every colour, font and radius from `src/styles/theme.css`, which Louisa owns (`docs/briefs/louisa-design.md`).
 - Signed-in screens live in `src/app/(app)/`, behind a guard that sends signed-out visitors to `/login?next=…`. The sign-in page explains invite-only and failed sign-ins.
-- `/projects` lists project cards and creates projects; `/new` picks a repo (search, or a pasted GitHub URL) and creates a service with "Configure manually"; `/p/[projectId]` lists a project's services until FE-06's canvas.
+- `/projects` lists project cards and creates projects; `/new` picks a repo (search, or a pasted GitHub URL) and creates a service with "Configure manually"; `/p/[projectId]` is the project canvas (below).
 - `/p/[projectId]/deployments/[deploymentId]` shows a deployment with its timeline and live log (virtualised, ANSI colours as spans). Logs and project events stream over `fetch`, resuming after the last event; project events update the query cache, so statuses move without a reload.
 - The service panel is a sheet over `/p/[projectId]` that keeps the URL in sync (`?service=&tab=`): Deployments, Variables, Logs and Settings. The Variables tab masks values, reveals one for editors, stages edits until Save, has a raw `.env` editor with a review of what changes, and "Add from .env". After a save, a banner says how many changes wait for a deploy.
 - The Logs tab (FE-09) shows what the running app prints: the last 500 lines, then new ones live (`useServiceLogs`, resuming after a dropped connection). Search covers the last 20,000 lines, ignoring case, with a match count. Copy and Download .log take what's shown.
@@ -15,7 +15,9 @@ The dashboard and the live editor (Next.js App Router). **Owner:** WS2 Front end
 - Every request goes through the typed client in `src/lib/api.ts`; forms validate with the shared Zod schemas, and the API's field errors land on their inputs.
 - `NEXT_PUBLIC_USE_MOCKS=1` answers from `@lift/shared/fixtures` (src/mocks).
 - In development, `/api/*` on this origin is proxied to the API on port 4000, so the session cookie works without CORS; `@lift/shared` is compiled through `transpilePackages`.
-**Next:** FE-06 (the project canvas and the service panel), then variables, databases and settings.
+**Project page (FE-06):** a canvas of the project's services and databases on a dotted grid, with a line from each service to the database whose connection string it gets (`ProjectDetail.connections`). Statuses stay live through the project stream, a line moves while its service deploys, and a card opens the service panel (`?service=&tab=`).
+
+**Next:** metrics charts and the activity rail.
 
 | Command | What it does |
 | --- | --- |
