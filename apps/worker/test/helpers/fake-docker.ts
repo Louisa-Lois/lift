@@ -3,6 +3,8 @@ import type {
   ContainerDetails,
   ContainerSummary,
   Docker,
+  DockerLogLine,
+  LogStart,
 } from "../../src/docker";
 
 interface FakeContainer {
@@ -10,6 +12,10 @@ interface FakeContainer {
   name: string;
   labels: Record<string, string>;
   body?: ContainerCreateBody;
+  /** `running` unless set. */
+  state?: string;
+  /** `KEY=value` pairs, as `inspect` shows them. */
+  env?: string[];
   removed: boolean;
 }
 
@@ -22,7 +28,15 @@ export interface FakeDockerSetup {
   /** The exit code when it exits (1 by default). */
   exitCode?: number;
   logs?: string[];
-  existing?: { id: string; name: string; labels: Record<string, string> }[];
+  existing?: {
+    id: string;
+    name: string;
+    labels: Record<string, string>;
+    state?: string;
+    env?: string[];
+  }[];
+  /** What each container prints when followed; after that it keeps running until aborted. */
+  followed?: Record<string, DockerLogLine[]>;
 }
 
 const running = (id: string, name: string): ContainerDetails => ({
@@ -36,6 +50,8 @@ const running = (id: string, name: string): ContainerDetails => ({
 /** An in-memory Docker: records every call in `calls`, in order. */
 export function fakeDocker(setup: FakeDockerSetup = {}) {
   const calls: string[] = [];
+  /** Containers whose followed logs were let go of, in order. */
+  const aborted: string[] = [];
   const networks = new Set(setup.networks ?? ["lift-edge"]);
   const containers = new Map<string, FakeContainer>();
   for (const existing of setup.existing ?? []) {
@@ -99,7 +115,10 @@ export function fakeDocker(setup: FakeDockerSetup = {}) {
           },
         };
       }
-      return running(container.id, container.name);
+      return {
+        ...running(container.id, container.name),
+        Config: { Env: container.env ?? container.body?.Env ?? [] },
+      };
     },
     listContainers: async (labels: string[]): Promise<ContainerSummary[]> =>
       [...containers.values()]
@@ -107,14 +126,17 @@ export function fakeDocker(setup: FakeDockerSetup = {}) {
         .filter((container) =>
           labels.every((label) => {
             const [key = "", value] = label.split("=");
-            return container.labels[key] === value;
+            // `key` alone matches any container that has the label, as Docker's filter does.
+            return value === undefined
+              ? container.labels[key] !== undefined
+              : container.labels[key] === value;
           }),
         )
         .map((container) => ({
           Id: container.id,
           Names: [`/${container.name}`],
           Labels: container.labels,
-          State: "running",
+          State: container.state ?? "running",
         })),
     stopContainer: async (idOrName: string) => {
       calls.push(`stop:${idOrName}`);
@@ -125,10 +147,20 @@ export function fakeDocker(setup: FakeDockerSetup = {}) {
       if (container) container.removed = true;
     },
     logs: async () => setup.logs ?? [],
+    async *followLogs(id: string, from: LogStart, signal: AbortSignal) {
+      calls.push(`follow:${id}:${JSON.stringify(from)}`);
+      for (const line of setup.followed?.[id] ?? []) yield line;
+      // Then the app keeps running, printing nothing, until the follower lets go.
+      await new Promise<void>((resolve) => {
+        if (signal.aborted) return resolve();
+        signal.addEventListener("abort", () => resolve(), { once: true });
+      });
+      aborted.push(id);
+    },
     exec: async () => {
       throw new Error("unit tests pass their own probe");
     },
   } satisfies Docker;
 
-  return { docker, calls, containers };
+  return { docker, calls, containers, aborted };
 }

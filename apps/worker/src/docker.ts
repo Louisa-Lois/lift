@@ -48,6 +48,66 @@ export function demux(buffer: Buffer): { stdout: string; stderr: string; text: s
   return { stdout, stderr, text };
 }
 
+/** One line an app printed, from Docker's log stream with timestamps. */
+export interface DockerLogLine {
+  /** ISO time, to the millisecond, from Docker's own timestamp. */
+  ts: string;
+  stream: "stdout" | "stderr";
+  line: string;
+}
+
+/** Where to start following a log: just after a time (ms since the epoch), or at the last lines. */
+export type LogStart = { sinceMs: number } | { tail: number };
+
+/**
+ * Docker's RFC 3339 timestamps carry nanoseconds; this keeps milliseconds, as an ISO time in UTC.
+ * Null when the text isn't one.
+ */
+export function dockerTimestamp(text: string): string | null {
+  const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:\d{2})$/.exec(text);
+  if (!match) return null;
+  const millis = (match[2] ?? "").padEnd(3, "0").slice(0, 3);
+  const time = Date.parse(`${match[1]}.${millis}${match[3]}`);
+  return Number.isNaN(time) ? null : new Date(time).toISOString();
+}
+
+/**
+ * Turns a followed log (multiplexed frames, `timestamps=true`) into lines, chunk by chunk. A chunk
+ * can end anywhere, even inside a frame's header; the rest waits for the next one. Each frame is one
+ * or more lines, each starting with Docker's timestamp; a line without one takes the previous time.
+ */
+export function createLogLineDecoder(now: () => Date = () => new Date()) {
+  let pending: Buffer = Buffer.alloc(0);
+  let lastTs: string | null = null;
+  return {
+    push(chunk: Buffer): DockerLogLine[] {
+      pending = pending.length === 0 ? chunk : Buffer.concat([pending, chunk]);
+      const lines: DockerLogLine[] = [];
+      while (pending.length >= 8) {
+        const size = pending.readUInt32BE(4);
+        if (pending.length < 8 + size) break;
+        const stream = pending[0] === 2 ? "stderr" : "stdout";
+        const text = pending.subarray(8, 8 + size).toString("utf8");
+        pending = pending.subarray(8 + size);
+        const pieces = text.split("\n");
+        if (pieces.at(-1) === "") pieces.pop();
+        for (const piece of pieces) {
+          const raw = piece.endsWith("\r") ? piece.slice(0, -1) : piece;
+          const space = raw.indexOf(" ");
+          const ts = space > 0 ? dockerTimestamp(raw.slice(0, space)) : null;
+          if (ts) lastTs = ts;
+          lines.push({
+            ts: ts ?? lastTs ?? now().toISOString(),
+            stream,
+            line: ts ? raw.slice(space + 1) : raw,
+          });
+        }
+      }
+      return lines;
+    },
+  };
+}
+
 export interface ContainerSummary {
   Id: string;
   Names: string[];
@@ -68,6 +128,8 @@ export interface ContainerDetails {
   };
   NetworkSettings: { Networks: Record<string, { IPAddress: string }> };
   HostConfig?: { RestartPolicy?: { Name: string } };
+  /** `KEY=value` pairs: the container's environment, the image's included. */
+  Config?: { Env?: string[] };
 }
 
 /** The body of `POST /containers/create`, as far as Lift sets it. */
@@ -116,6 +178,18 @@ export function createDocker(socketPath: string = dockerSocketPath()) {
       );
       request.on("error", reject);
       if (payload) request.write(payload);
+      request.end();
+    });
+  }
+
+  /** A request whose response is read as it arrives, with no timeout; aborting `signal` ends it. */
+  function open(apiPath: string, signal: AbortSignal): Promise<http.IncomingMessage> {
+    return new Promise((resolve, reject) => {
+      const request = http.request(
+        { socketPath, method: "GET", path: `${API}${apiPath}`, signal },
+        resolve,
+      );
+      request.on("error", reject);
       request.end();
     });
   }
@@ -282,6 +356,38 @@ export function createDocker(socketPath: string = dockerSocketPath()) {
       const lines = demux(response.body).text.split("\n");
       if (lines.at(-1) === "") lines.pop();
       return lines;
+    },
+
+    /**
+     * Follows what a container prints (stdout and stderr, with Docker's timestamps), line by line,
+     * until the container stops or `signal` aborts. No timeout: it lasts as long as the app runs.
+     */
+    async *followLogs(
+      id: string,
+      from: LogStart,
+      signal: AbortSignal,
+    ): AsyncGenerator<DockerLogLine> {
+      const start =
+        "sinceMs" in from ? `since=${(from.sinceMs / 1000).toFixed(3)}` : `tail=${from.tail}`;
+      const response = await open(
+        `/containers/${encodeURIComponent(id)}/logs?follow=true&stdout=true&stderr=true&timestamps=true&${start}`,
+        signal,
+      );
+      if (response.statusCode !== 200) {
+        const chunks: Buffer[] = [];
+        for await (const chunk of response) chunks.push(chunk as Buffer);
+        throw new DockerApiError(
+          `Docker refused to follow ${id}'s logs: ${Buffer.concat(chunks).toString("utf8").trim()}`,
+          response.statusCode ?? 0,
+        );
+      }
+      const decoder = createLogLineDecoder();
+      try {
+        for await (const chunk of response) yield* decoder.push(chunk as Buffer);
+      } catch (error) {
+        // Aborting tears the response down mid-read; anything else is a real failure.
+        if (!signal.aborted) throw error;
+      }
     },
 
     /** Runs a command in a running container and waits for it (the health probe). */

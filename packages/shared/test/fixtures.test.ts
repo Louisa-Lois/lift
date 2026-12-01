@@ -52,6 +52,7 @@ const parsesWith: Record<string, [z.ZodType, unknown]> = {
   buildLog: [z.array(LogEntry), fixtures.buildLog],
   failedBuildLog: [z.array(LogEntry), fixtures.failedBuildLog],
   deploymentLogs: [z.array(LogEntry), Object.values(fixtures.deploymentLogs).flat()],
+  runtimeLogs: [z.array(LogEntry), Object.values(fixtures.runtimeLogs).flat()],
   githubRepos: [z.array(GithubRepo), fixtures.githubRepos],
   githubBranches: [z.array(GithubBranch), Object.values(fixtures.githubBranches).flat()],
   apiTokens: [z.array(ApiToken), fixtures.apiTokens],
