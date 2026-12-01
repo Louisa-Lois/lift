@@ -3,6 +3,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { FastifyBaseLogger } from "fastify";
 import type { z } from "zod";
 import type { Budget, BudgetSubject } from "./budget";
+import { redact } from "./guardrails/redact";
 import type { Prompt } from "./prompts";
 
 /**
@@ -10,6 +11,9 @@ import type { Prompt } from "./prompts";
  * Sonnet 5.5 answers 400 to a forced `tool_choice` and the 5.5 models reject a non-default
  * `temperature`. So answers come as structured output (`output_config.format`), checked by Zod
  * and then by Lift's own rules, which is what makes them predictable.
+ *
+ * Thinking "off" is for Haiku only: Sonnet 5.5 answers 400 to disabled thinking. The tests check
+ * each job's setting against its model, since no test sends a real request.
  */
 export const JOBS = {
   plan: {
@@ -33,11 +37,12 @@ export const JOBS = {
     maxTokens: 8_000,
     timeoutMs: 90_000,
   },
-  // The live editor's "Edit with AI": someone is waiting, so no thinking and a low effort.
+  // The live editor's "Edit with AI": someone is waiting, so a low effort. At low effort the
+  // model's thinking is short, and skipped on most simple edits.
   edit: {
     model: "claude-sonnet-5-5",
     effort: "low",
-    thinking: "off",
+    thinking: "adaptive",
     maxTokens: 8_000,
     timeoutMs: 40_000,
   },
@@ -156,9 +161,25 @@ export interface LlmDeps {
 export type Llm = ReturnType<typeof createLlm>;
 
 /**
+ * What a failed call logs. From the provider, its status and its own reason (for example, a
+ * setting this model refuses), which describes the request, not its content; redacted anyway.
+ */
+function whyItFailed(error: unknown) {
+  if (error instanceof Anthropic.APIError) {
+    return {
+      status: error.status,
+      type: error.type,
+      requestId: error.requestID,
+      reason: redact(error.apiMessage ?? error.message).slice(0, 500),
+    };
+  }
+  return { error: error instanceof Error ? error.name : typeof error };
+}
+
+/**
  * Asks the model for an answer of a given shape. Before the call: the task's call cap, its
  * deadline and the day's budget. After it: the tokens are counted, one log line records the call
- * (never its content), and the answer is parsed and checked against the schema.
+ * or why it failed (never its content), and the answer is parsed and checked against the schema.
  */
 export function createLlm(deps: LlmDeps) {
   async function ask<S extends z.ZodType>(
@@ -174,24 +195,31 @@ export function createLlm(deps: LlmDeps) {
     }
     task.calls += 1;
     const started = Date.now();
-    const answer = await deps.model({
+    const call = {
       job: request.job,
-      system: request.prompt.text,
-      turns: request.turns,
-      schema: request.schema,
-      timeoutMs,
-    });
+      model: JOBS[request.job].model,
+      prompt: `${request.prompt.name}@${request.prompt.hash}`,
+      subject: `${task.subject.kind}:${task.subject.id}`,
+    };
+    let answer: ModelAnswer;
+    try {
+      answer = await deps.model({
+        job: request.job,
+        system: request.prompt.text,
+        turns: request.turns,
+        schema: request.schema,
+        timeoutMs,
+      });
+    } catch (error) {
+      deps.log.warn(
+        { ...call, ms: Date.now() - started, outcome: "error", ...whyItFailed(error) },
+        "model call failed",
+      );
+      throw error;
+    }
     await deps.budget.add(task.subject, inputTokensOf(answer.usage));
     deps.log.info(
-      {
-        job: request.job,
-        model: JOBS[request.job].model,
-        prompt: `${request.prompt.name}@${request.prompt.hash}`,
-        subject: `${task.subject.kind}:${task.subject.id}`,
-        ...answer.usage,
-        ms: Date.now() - started,
-        outcome: answer.kind,
-      },
+      { ...call, ...answer.usage, ms: Date.now() - started, outcome: answer.kind },
       "model call",
     );
     if (answer.kind === "refusal") {

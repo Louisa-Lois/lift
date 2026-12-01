@@ -1,3 +1,4 @@
+import Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -5,6 +6,7 @@ import {
   BudgetSpent,
   createLlm,
   JOBS,
+  type Job,
   MAX_CALLS_PER_TASK,
   newTask,
   TooManyCalls,
@@ -85,7 +87,51 @@ describe("asking the model", () => {
     expect(logged).not.toContain("hunter2");
     expect(logged).not.toContain("8080");
   });
+
+  it("logs why the provider refused a call, redacted, and passes the error on", async () => {
+    // A fake key, built at runtime like the other tests' tokens, so the secret scan stays quiet.
+    const key = `sk-ant-${"x".repeat(24)}`;
+    const fetch: typeof globalThis.fetch = async () =>
+      Response.json(
+        {
+          type: "error",
+          error: {
+            type: "invalid_request_error",
+            message: `To turn thinking off on this model, send "thinking": {"type": "between_tools"} instead of {"type": "disabled"}. ${key}`,
+          },
+        },
+        { status: 400, headers: { "request-id": "req_test" } },
+      );
+    const budget = memoryBudget();
+    const { log, lines } = capturingLogger();
+    const llm = createLlm({
+      model: anthropicModel("sk-test-not-a-key", { fetch }),
+      budget,
+      dailyBudget: 300_000,
+      log,
+    });
+    await expect(ask(llm)).rejects.toBeInstanceOf(Anthropic.BadRequestError);
+    const logged = lines.join("\n");
+    expect(logged).toContain('"msg":"model call failed"');
+    expect(logged).toContain('"status":400');
+    expect(logged).toContain('"requestId":"req_test"');
+    expect(logged).toContain("between_tools");
+    expect(logged).not.toContain(key);
+    expect(logged).not.toContain("hunter2");
+    expect(budget.totals.size).toBe(0);
+  });
 });
+
+/**
+ * When Anthropic accepts `thinking: {type: "disabled"}`, from its notes on each model: Sonnet 5.5
+ * and Opus 5.5 answer 400 at any effort, and Haiku 5.5 takes it at low, medium or high effort.
+ * A model missing here hasn't been checked, so disabled thinking on it fails the test.
+ */
+const DISABLED_THINKING_EFFORTS: Record<string, readonly string[]> = {
+  "claude-haiku-5-5": ["low", "medium", "high"],
+  "claude-sonnet-5-5": [],
+  "claude-opus-5-5": [],
+};
 
 describe("the Anthropic request", () => {
   function recordingFetch(response: object) {
@@ -144,6 +190,66 @@ describe("the Anthropic request", () => {
       thinking: { type: "disabled" },
       output_config: { effort: "low" },
     });
+  });
+
+  it("lets edits think adaptively at low effort, on Sonnet, which answers 400 to thinking off", async () => {
+    const { fetch, bodies } = recordingFetch({});
+    await anthropicModel("sk-test-not-a-key", { fetch })({
+      job: "edit",
+      system: "S",
+      turns: [{ role: "user", content: "Hi" }],
+      schema: Shape,
+      timeoutMs: 10_000,
+    });
+    expect(bodies[0]).toMatchObject({
+      model: "claude-sonnet-5-5",
+      output_config: { effort: "low" },
+    });
+    expect(bodies[0]).not.toHaveProperty("thinking");
+  });
+
+  it("sends every job a thinking setting its model accepts", async () => {
+    for (const job of Object.keys(JOBS) as Job[]) {
+      const { fetch, bodies } = recordingFetch({});
+      await anthropicModel("sk-test-not-a-key", { fetch })({
+        job,
+        system: "S",
+        turns: [{ role: "user", content: "Hi" }],
+        schema: Shape,
+        timeoutMs: 10_000,
+      });
+      const body = bodies[0] ?? {};
+      const thinking = (body.thinking as { type?: string } | undefined)?.type;
+      const effort = String((body.output_config as { effort?: string } | undefined)?.effort);
+      // A thinking budget ("enabled") is a 400 on every 5.5 model.
+      expect([undefined, "adaptive", "disabled"], job).toContain(thinking);
+      if (thinking === "disabled") {
+        const accepted = DISABLED_THINKING_EFFORTS[String(body.model)] ?? [];
+        expect(
+          accepted,
+          `${job}: ${String(body.model)} refuses thinking off at ${effort} effort`,
+        ).toContain(effort);
+      }
+      expect(body, job).not.toHaveProperty("temperature");
+      expect(body, job).not.toHaveProperty("tool_choice");
+    }
+  });
+
+  it("reads the answer from its text, after any thinking block", async () => {
+    const { fetch } = recordingFetch({
+      content: [
+        { type: "thinking", thinking: "", signature: "sig_test" },
+        { type: "text", text: '{"port":3000}' },
+      ],
+    });
+    const result = await anthropicModel("sk-test-not-a-key", { fetch })({
+      job: "edit",
+      system: "S",
+      turns: [{ role: "user", content: "Hi" }],
+      schema: Shape,
+      timeoutMs: 10_000,
+    });
+    expect(result).toMatchObject({ kind: "text", text: '{"port":3000}' });
   });
 
   it("reports a refusal or a cut-off answer before reading any content", async () => {
