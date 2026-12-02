@@ -2,6 +2,15 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { OnboardingPlan, type OnboardingPlan as Plan, Problem } from "@lift/shared";
+import {
+  apiUrlFrom,
+  type ChainOutcome,
+  errorDetail,
+  followChain,
+  type LiftApi,
+  liftApi,
+  planAndApply,
+} from "./lib/lift";
 
 export type Golden = {
   services: {
@@ -19,7 +28,55 @@ export type RepoCase = {
   ref: string;
   stack: string;
   golden: Golden;
-  breakage: unknown | null;
+  breakage: Breakage | null;
+};
+
+export type Breakage = {
+  /** The branch that carries the breakage; `ref` is its head. */
+  branch: string;
+  /** The failure category the classifier should report. */
+  category: string;
+  description: string;
+  /** One of the three seeded failures the demo and the acceptance criteria use. */
+  demo?: boolean;
+  /**
+   * How to deploy it so the failure happens: a correct plan avoids some failures (the right
+   * port, a default variable), so the runner deploys with these instead.
+   */
+  deployWith?: { port?: number; omitVariables?: string[] };
+};
+
+type BrokenCase = RepoCase & { breakage: Breakage };
+
+/** Failures autofix may only answer with a patch proposal (PRD 03, "Autofix", step 4). */
+export const PATCH_ONLY_CATEGORIES = new Set([
+  "code_error",
+  "missing_dependency",
+  "lockfile_mismatch",
+]);
+/** Fixes autofix may make in a chain of failures. */
+export const MAX_ATTEMPTS = 3;
+
+export type BrokenResult = {
+  id: string;
+  repo: string;
+  ref: string;
+  branch: string;
+  demo: boolean;
+  expectedCategory: string;
+  /**
+   * `fix`: passes when the service goes live within three fixes. `propose`: passes when autofix
+   * names the right category and only proposes a patch.
+   */
+  expectation: "fix" | "propose";
+  status: "passed" | "failed" | "error";
+  outcome: ChainOutcome["outcome"] | null;
+  attempts: number | null;
+  firstCategory: string | null;
+  categoryCorrect: boolean | null;
+  diagnoses: ChainOutcome["diagnoses"];
+  seconds: number;
+  error?: { httpStatus?: number; code?: string; detail: string };
 };
 
 type Dimension = { passed: boolean; expected: unknown; actual: unknown };
@@ -42,35 +99,48 @@ export type CaseResult = {
 };
 
 const here = dirname(fileURLToPath(import.meta.url));
-const apiBase = new URL(process.env.LIFT_API_URL ?? "http://localhost:3000/api/v1");
-apiBase.username = "";
-apiBase.password = "";
-apiBase.search = "";
-apiBase.hash = "";
-const apiUrl = apiBase.toString().replace(/\/$/, "");
+const apiUrl = apiUrlFrom(process.env.LIFT_API_URL);
 const token = process.env.LIFT_TOKEN;
 
 export function options(argv: string[]) {
+  const args = argv[0] === "--" ? argv.slice(1) : argv;
   let only: string | undefined;
   let concurrency = 3;
-  for (let i = 0; i < argv.length; i += 1) {
-    const value = argv[i + 1];
-    if (argv[i] === "--only" && value) {
+  let healthy = true;
+  let broken = true;
+  let keep = false;
+  let timeoutMinutes = 15;
+  for (let i = 0; i < args.length; i += 1) {
+    const value = args[i + 1];
+    if (args[i] === "--only" && value) {
       only = value;
       i += 1;
-    } else if (argv[i] === "--concurrency" && value) {
+    } else if (args[i] === "--concurrency" && value) {
       concurrency = Number(value);
       i += 1;
-    } else if (argv[i] === "--help") {
-      console.log("Usage: pnpm eval [--only case-id] [--concurrency 1..10]");
+    } else if (args[i] === "--timeout-minutes" && value) {
+      timeoutMinutes = Number(value);
+      i += 1;
+    } else if (args[i] === "--healthy-only") {
+      broken = false;
+    } else if (args[i] === "--broken-only") {
+      healthy = false;
+    } else if (args[i] === "--keep") {
+      keep = true;
+    } else if (args[i] === "--help") {
+      console.log(
+        "Usage: pnpm eval [--only id] [--concurrency 1..10] [--healthy-only | --broken-only] [--keep] [--timeout-minutes n]",
+      );
       process.exit(0);
     } else {
-      throw new Error(`Unknown or incomplete option: ${argv[i]}`);
+      throw new Error(`Unknown or incomplete option: ${args[i]}`);
     }
   }
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 10)
     throw new Error("--concurrency must be an integer from 1 through 10");
-  return { only, concurrency };
+  if (!(timeoutMinutes > 0)) throw new Error("--timeout-minutes must be a positive number");
+  if (!healthy && !broken) throw new Error("--healthy-only and --broken-only exclude each other");
+  return { only, concurrency, healthy, broken, keep, timeoutMinutes };
 }
 
 export function equalCommand(
@@ -242,53 +312,178 @@ export function summarize(selected: RepoCase[], results: CaseResult[]) {
   };
 }
 
+/**
+ * Deploys a broken case in a throwaway project and follows autofix until the service is live,
+ * autofix stops, or time runs out. The project is deleted afterwards unless `keep` is set.
+ */
+export async function deployBrokenCase(
+  testCase: BrokenCase,
+  api: LiftApi,
+  options: { keep?: boolean; timeoutMs?: number; pollMs?: number; diagnosisGraceMs?: number } = {},
+): Promise<BrokenResult> {
+  const started = Date.now();
+  const { breakage } = testCase;
+  const expectation: BrokenResult["expectation"] = PATCH_ONLY_CATEGORIES.has(breakage.category)
+    ? "propose"
+    : "fix";
+  const base = {
+    id: testCase.id,
+    repo: testCase.repo,
+    ref: testCase.ref,
+    branch: breakage.branch,
+    demo: breakage.demo ?? false,
+    expectedCategory: breakage.category,
+    expectation,
+  };
+  const seconds = () => Math.round((Date.now() - started) / 1000);
+  let projectId: string | null = null;
+  try {
+    const port = breakage.deployWith?.port;
+    const deployed = await planAndApply(
+      api,
+      { repo: testCase.repo, branch: breakage.branch, ref: testCase.ref },
+      {
+        projectName: `eval-${testCase.id}-${Date.now().toString(36)}`.slice(0, 48),
+        ...(port ? { service: { port } } : {}),
+        omitKeys: breakage.deployWith?.omitVariables ?? [],
+      },
+    );
+    projectId = deployed.projectId;
+    const chain = await followChain(api, deployed.serviceId, {
+      ...options,
+      from: deployed.deploymentId,
+    });
+    const first = chain.diagnoses[0];
+    const categoryCorrect = first ? first.category === breakage.category : null;
+    const passed =
+      expectation === "fix"
+        ? chain.outcome === "active" && chain.attempts >= 1 && chain.attempts <= MAX_ATTEMPTS
+        : chain.outcome === "failed" && categoryCorrect === true && first?.status === "proposed";
+    return {
+      ...base,
+      status: passed ? "passed" : "failed",
+      outcome: chain.outcome,
+      attempts: chain.attempts,
+      firstCategory: first?.category ?? null,
+      categoryCorrect,
+      diagnoses: chain.diagnoses,
+      seconds: seconds(),
+    };
+  } catch (error) {
+    return {
+      ...base,
+      status: "error",
+      outcome: null,
+      attempts: null,
+      firstCategory: null,
+      categoryCorrect: null,
+      diagnoses: [],
+      seconds: seconds(),
+      error: errorDetail(error),
+    };
+  } finally {
+    if (projectId && !options.keep) await api.client.projects.delete(projectId).catch(() => {});
+  }
+}
+
+export function summarizeBroken(results: BrokenResult[]) {
+  const fixCases = results.filter((result) => result.expectation === "fix");
+  const fixed = fixCases.filter((result) => result.status === "passed");
+  const attempts = fixed.map((result) => result.attempts ?? 0).sort((a, b) => a - b);
+  const demo = results.filter((result) => result.demo);
+  const classified = results.filter((result) => result.categoryCorrect !== null);
+  return {
+    brokenCases: results.length,
+    brokenPassed: results.filter((result) => result.status === "passed").length,
+    brokenErrors: results.filter((result) => result.status === "error").length,
+    autofixSuccess: fixCases.length ? fixed.length / fixCases.length : 0,
+    medianAttempts: attempts.length
+      ? (attempts[Math.floor((attempts.length - 1) / 2)] ?? null)
+      : null,
+    demoFixed: demo.filter((result) => result.status === "passed").length,
+    demoCases: demo.length,
+    classificationAccuracy: classified.length
+      ? classified.filter((result) => result.categoryCorrect).length / classified.length
+      : 0,
+  };
+}
+
+async function pool<T, R>(items: T[], size: number, run: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = [];
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < items.length) {
+      const item = items[cursor++];
+      if (item === undefined) return;
+      results.push(await run(item));
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(size, items.length) }, worker));
+  return results;
+}
+
 async function main() {
   if (!token)
     throw new Error("Set LIFT_TOKEN to a Lift personal access token before running evals");
-  const { only, concurrency } = options(process.argv.slice(2));
+  const opts = options(process.argv.slice(2));
   const cases = JSON.parse(await readFile(resolve(here, "repos.json"), "utf8")) as RepoCase[];
-  const healthyCases = cases.filter((testCase) => testCase.breakage === null);
-  const selected = only ? healthyCases.filter((testCase) => testCase.id === only) : healthyCases;
-  if (only && selected.length === 0)
-    throw new Error(
-      `No healthy case found with id ${only}; broken cases are not run by this healthy-only evaluator`,
-    );
-  if (selected.length === 0) throw new Error("No healthy cases are available to evaluate");
+  const pick = <T extends RepoCase>(list: T[]) =>
+    opts.only ? list.filter((testCase) => testCase.id === opts.only) : list;
+  const healthyCases = opts.healthy ? pick(cases.filter((c) => c.breakage === null)) : [];
+  const brokenCases = opts.broken
+    ? pick(cases.filter((c): c is BrokenCase => c.breakage !== null))
+    : [];
+  if (healthyCases.length + brokenCases.length === 0)
+    throw new Error(opts.only ? `No selected case has id ${opts.only}` : "No cases to evaluate");
 
   const startedAt = new Date().toISOString();
-  let cursor = 0;
-  const results: CaseResult[] = [];
-  const worker = async () => {
-    while (cursor < selected.length) {
-      const testCase = selected[cursor++];
-      if (!testCase) return;
+  const api = liftApi({ baseUrl: apiUrl, token });
+  const results = (
+    await pool(healthyCases, opts.concurrency, (testCase) => {
       console.log(`Planning ${testCase.id} (${testCase.repo} @ ${testCase.ref.slice(0, 7)})`);
-      results.push(await planCase(testCase));
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(concurrency, selected.length) }, worker));
-  results.sort((a, b) => a.id.localeCompare(b.id));
+      return planCase(testCase);
+    })
+  ).sort((a, b) => a.id.localeCompare(b.id));
+  const broken = (
+    await pool(brokenCases, opts.concurrency, async (testCase) => {
+      console.log(`Deploying ${testCase.id} (${testCase.repo}:${testCase.breakage.branch})`);
+      const result = await deployBrokenCase(testCase, api, {
+        keep: opts.keep,
+        timeoutMs: opts.timeoutMinutes * 60_000,
+      });
+      console.log(
+        `  ${testCase.id}: ${result.status} (${result.outcome ?? "error"}, fixes ${result.attempts ?? "?"}, category ${result.firstCategory ?? "none"})`,
+      );
+      return result;
+    })
+  ).sort((a, b) => a.id.localeCompare(b.id));
 
-  const summary = summarize(selected, results);
+  const summary = summarize(healthyCases, results);
+  const brokenSummary = summarizeBroken(broken);
   const run = {
     startedAt,
-    mode: "healthy-plan-only",
+    mode: opts.healthy && opts.broken ? "full" : opts.healthy ? "healthy-plan-only" : "broken-only",
     apiUrl,
     counts: {
-      healthyCases: selected.length,
-      brokenCasesSkipped: cases.length - healthyCases.length,
+      healthyCases: healthyCases.length,
       ...summary,
+      ...(brokenCases.length ? brokenSummary : {}),
     },
     results,
+    broken,
   };
   const resultsDir = resolve(here, "results");
   await mkdir(resultsDir, { recursive: true });
   const file = resolve(resultsDir, `${run.startedAt.replaceAll(":", "-")}.json`);
   await writeFile(file, `${JSON.stringify(run, null, 2)}\n`, "utf8");
-  console.log(
-    `Exact plan matches: ${summary.exactMatches}/${selected.length}; results saved to ${file}`,
-  );
-  if (run.counts.errors > 0) process.exitCode = 1;
+  if (healthyCases.length)
+    console.log(`Exact plan matches: ${summary.exactMatches}/${healthyCases.length}`);
+  if (brokenCases.length)
+    console.log(
+      `Broken cases passed: ${brokenSummary.brokenPassed}/${brokenCases.length}; demo failures fixed: ${brokenSummary.demoFixed}/${brokenSummary.demoCases}; median fixes: ${brokenSummary.medianAttempts ?? "n/a"}`,
+    );
+  console.log(`Results saved to ${file}`);
+  if (summary.errors > 0 || brokenSummary.brokenErrors > 0) process.exitCode = 1;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -295,6 +295,8 @@
       "requiredVariables": ["GREETING"]
     },
     "breakage": {
+      "demo": true,
+      "deployWith": { "omitVariables": ["GREETING"] },
       "branch": "main",
       "category": "missing_env_var",
       "description": "GREETING is required at startup; .env.example provides the safe default hello."
@@ -311,6 +313,7 @@
       "requiredVariables": []
     },
     "breakage": {
+      "demo": true,
       "branch": "main",
       "category": "node_version",
       "description": "Next.js 16 is pinned to Node 18, which it does not support."
@@ -327,6 +330,8 @@
       "requiredVariables": []
     },
     "breakage": {
+      "demo": true,
+      "deployWith": { "port": 3000 },
       "branch": "main",
       "category": "wrong_port",
       "description": "The server binds to 8080 even when Lift configures port 3000."

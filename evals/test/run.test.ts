@@ -46,7 +46,7 @@ describe("command comparison", () => {
 
 describe("options", () => {
   it("parses a selected case and concurrency", () => {
-    expect(options(["--only", "fixture-case", "--concurrency", "2"])).toEqual({
+    expect(options(["--only", "fixture-case", "--concurrency", "2"])).toMatchObject({
       only: "fixture-case",
       concurrency: 2,
     });

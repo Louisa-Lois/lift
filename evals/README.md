@@ -2,22 +2,31 @@
 
 `repos.json` contains 20 pinned healthy repositories and 10 pinned broken variants, with expected plans and breakage metadata. The broken variants use the `Lift-platform` organization (the organization name in the project brief is outdated). Their branch and failure category are recorded in `breakage`.
 
-## Run healthy planner cases
+## Run the evaluation
 
-Requirements: Node.js 24, the local Lift stack running, and a Lift personal access token with the `admin` scope, which the plans endpoint requires for writes.
+Requirements: Node.js 24, the local Lift stack running (`pnpm stack:up`, `pnpm dev`) with `ANTHROPIC_API_KEY` set, and a Lift personal access token with the `admin` scope.
 
-A full run sends 20 plans. The agent's default daily budget is 300,000 input tokens; if needed, raise `AGENT_DAILY_TOKEN_BUDGET` in the repo-root `.env` before starting or restarting the local Lift stack. For example, set it to `1000000`.
+A full run sends 20 plans and deploys 10 broken cases, each with up to three autofix attempts. The agent's default daily budget is 300,000 input tokens, which a full run exceeds. Raise `AGENT_DAILY_TOKEN_BUDGET` in the repo-root `.env` (for example to `2000000`) before starting Lift.
 
 ```bash
 export LIFT_TOKEN=lift_pat_...
-pnpm eval
-pnpm eval --only next-postgres-tecsmith-01
-pnpm eval --concurrency 3
+pnpm eval                                 # healthy plans, then broken deployments
+pnpm eval --healthy-only                  # plans only, no deployments
+pnpm eval --broken-only --concurrency 2   # deployments and autofix only
+pnpm eval --only broken-port-01 --keep    # one case; keep its project to inspect it
 ```
 
-The API base defaults to `http://localhost:3000/api/v1`; set `LIFT_API_URL` to use another local Lift API. The runner submits one plan request per healthy case, passing the pinned SHA as `commitSha`; the API keeps the repository's default branch while reading that exact commit. The runner checks that the API returns the same SHA. Each request creates a plan draft in the Lift API. The runner does not apply plans or deploy services.
+The API base defaults to `http://localhost:3000/api/v1`; set `LIFT_API_URL` to use another local Lift API. For each healthy case the runner submits one plan request, passing the pinned SHA as `commitSha`. The API keeps the repository's default branch while reading that exact commit, and the runner checks that the API returns the same SHA. Healthy cases are planned, not deployed.
 
-It scores service count, service type, port (for web services), equivalent start commands, database types, and recall of required variable keys. Equivalent commands include `npm start`/`npm run start` (and the corresponding pnpm and yarn forms), with `$PORT`, `${PORT}`, or `${PORT:-...}` matched to the planned port. Every selected case stays in the plan-accuracy denominator; API errors count as misses. Problem responses retain their code and detail for diagnosis. Each run is written to `evals/results/` with variable values omitted. Cases with a non-null `breakage` are skipped by this healthy planner runner; the full deployment/autofix evaluation is still pending.
+### Broken cases and autofix
+
+For each broken case the runner plans the pinned commit on its breakage branch and applies the plan in a new project, named `eval-<case id>-…`. Lift fills `default` and `generated` values itself, and required `user` values get the placeholder `lift-eval-placeholder`. `breakage.deployWith` reproduces the failure a correct plan would avoid. `port` overrides the planned port. `omitVariables` cancels the first deployment, deletes those variables, and deploys again. The runner then follows the service's deployments until one is live, autofix stops (a diagnosis that is not `fixed`), or `--timeout-minutes` (default 15) runs out. The project is deleted afterwards unless you pass `--keep`.
+
+- **Configuration failures** pass when the service goes live after one to three autofix fixes.
+- **Patch-only failures** (`code_error`, `missing_dependency`, `lockfile_mismatch`) pass when the first diagnosis names the expected category and its status is `proposed`, because autofix must not change anything for them.
+- The run records autofix success (configuration cases fixed), median fixes, the three `demo` cases fixed, and classification accuracy (first diagnosis category).
+
+It scores service count, service type, port (for web services), equivalent start commands, database types, and recall of required variable keys. Equivalent commands include `npm start`/`npm run start` (and the corresponding pnpm and yarn forms), with `$PORT`, `${PORT}`, or `${PORT:-...}` matched to the planned port. Every selected case stays in the plan-accuracy denominator; API errors count as misses. Problem responses retain their code and detail for diagnosis. Each run is written to `evals/results/` with variable values omitted. Every run, including failed ones, stays in `evals/results/` so the improvement shows.
 
 ## Broken variants
 
@@ -36,7 +45,7 @@ The first three cases are the seeded demo failures for the autofix acceptance cr
 | `next-hello:lyse/AI-05-out-of-memory` | `out_of_memory` |
 | `next-hello:lyse/AI-05-healthcheck-timeout` | `healthcheck_timeout` |
 
-A correct plan avoids two of these failures: port 8080 avoids the `broken-port-01` failure, and `GREETING=hello` (from `.env.example`) avoids the `broken-missing-env-01` one. To see autofix work on them, the deployment runner must deploy `broken-port-01` with port 3000 and `broken-missing-env-01` without `GREETING`, rather than applying the expected plan as is.
+A correct plan avoids two of these failures: port 8080 avoids the `broken-port-01` failure, and `GREETING=hello` (from `.env.example`) avoids the `broken-missing-env-01` one. To see autofix work on them, the runner deploys `broken-port-01` with port 3000 and `broken-missing-env-01` without `GREETING`, as their `breakage.deployWith` says. The three seeded demo failures have `"demo": true`.
 
 `broken-lockfile-mismatch-01` uses pnpm because Railpack installs npm projects with `npm install`, which repairs a stale `package-lock.json`; it only freezes the lockfile for pnpm, yarn and bun. `broken-out-of-memory-01` sets the heap limit in `NODE_OPTIONS` so it reaches the worker processes `next build` starts. Lift builds on Linux, so the inline variable works there but not in a Windows shell.
 

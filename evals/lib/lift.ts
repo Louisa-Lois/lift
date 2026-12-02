@@ -98,9 +98,19 @@ export type DeployedCase = {
   plan: OnboardingPlan;
   projectId: string;
   serviceId: string;
+  /** The deployment to follow: the plan's first one, or the redeploy without `omitKeys`. */
+  deploymentId: string | null;
 };
 
-/** Plans the pinned commit on its branch, then applies the plan in a new project. */
+/** The value the runner types for a required `user` variable: an eval has no person to ask. */
+export const PLACEHOLDER_VALUE = "lift-eval-placeholder";
+
+/**
+ * Plans the pinned commit on its branch, then applies the plan in a new project. Lift fills
+ * `default` and `generated` values itself; required `user` values get a placeholder. With
+ * `omitKeys`, the first deployment is canceled, those variables are deleted, and the service is
+ * deployed again, so the failure a correct plan avoids still happens.
+ */
 export async function planAndApply(
   api: LiftApi,
   target: { repo: string; branch: string; ref: string },
@@ -116,16 +126,19 @@ export async function planAndApply(
   });
   if (plan.repo.commitSha.toLowerCase() !== target.ref.toLowerCase())
     throw new Error(`The API planned ${plan.repo.commitSha}, not the pinned commit`);
-  const omit = new Set(apply.omitKeys ?? []);
-  // Only `default` values the plan suggests are passed on; `user` values would need a person.
+  const service = plan.services[0]?.name;
   const values = plan.variables
     .filter(
-      (variable) => variable.source === "default" && variable.value && !omit.has(variable.key),
+      (variable) =>
+        variable.service === service &&
+        variable.source === "user" &&
+        variable.required &&
+        !variable.value,
     )
     .map((variable) => ({
       service: variable.service,
       key: variable.key,
-      value: variable.value as string,
+      value: PLACEHOLDER_VALUE,
     }));
   const applied = await api.client.plans.apply(plan.id, {
     projectName: apply.projectName,
@@ -133,7 +146,20 @@ export async function planAndApply(
     databases: plan.databases.map((database) => database.name),
     values,
   });
-  return { plan, projectId: applied.project.id, serviceId: applied.serviceId };
+  const created = applied.project.services.find((item) => item.id === applied.serviceId);
+  let deploymentId = created?.latestDeployment?.id ?? null;
+  const omit = apply.omitKeys ?? [];
+  if (omit.length > 0) {
+    if (deploymentId) await api.client.deployments.cancel(deploymentId).catch(() => {});
+    await api.client.variables.upsert(applied.serviceId, {
+      variables: Object.fromEntries(omit.map((key) => [key, null])),
+    });
+    const redeploy = await api.client.deployments.create(applied.serviceId, {
+      commitSha: plan.repo.commitSha,
+    });
+    deploymentId = redeploy.id;
+  }
+  return { plan, projectId: applied.project.id, serviceId: applied.serviceId, deploymentId };
 }
 
 export type ChainOutcome = {
@@ -159,7 +185,14 @@ const realClock: Clock = {
 export async function followChain(
   api: LiftApi,
   serviceId: string,
-  options: { timeoutMs?: number; pollMs?: number; diagnosisGraceMs?: number; clock?: Clock } = {},
+  options: {
+    /** Ignore deployments created before this one. */
+    from?: string | null;
+    timeoutMs?: number;
+    pollMs?: number;
+    diagnosisGraceMs?: number;
+    clock?: Clock;
+  } = {},
 ): Promise<ChainOutcome> {
   const clock = options.clock ?? realClock;
   const timeoutMs = options.timeoutMs ?? 15 * 60_000;
@@ -194,6 +227,10 @@ export async function followChain(
   while (true) {
     const page = await api.client.deployments.list(serviceId, { limit: 50 });
     deployments = [...page.data].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    if (options.from) {
+      const fromIndex = deployments.findIndex((deployment) => deployment.id === options.from);
+      deployments = fromIndex >= 0 ? deployments.slice(fromIndex) : [];
+    }
     for (const deployment of deployments) {
       if (deployment.status !== "failed" || diagnoses.has(deployment.id)) continue;
       try {
