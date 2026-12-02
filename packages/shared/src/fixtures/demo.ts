@@ -420,6 +420,9 @@ export const projectListItem = ProjectListItem.parse({
     { id: S.api, name: "api", status: apiRollback.status },
   ],
   lastDeployedAt: apiRollback.createdAt,
+  databases: [database],
+  // The project's newest deployment; parsing keeps only the fields the card shows.
+  latestDeployment: apiRollback,
 });
 
 // ── Variables ─────────────────────────────────────────────────────────────────────────────────

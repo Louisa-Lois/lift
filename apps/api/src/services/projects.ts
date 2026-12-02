@@ -79,8 +79,9 @@ async function projectConnections(
 }
 
 /**
- * The caller's projects, newest first, each with its services' latest deployment status. The
- * cursor is an offset: people have few projects, and an offset can't skip rows.
+ * The caller's projects, newest first, each with its services' latest deployment status, its
+ * databases and its newest deployment (UI-03's cards). The cursor is an offset: people have few
+ * projects, and an offset can't skip rows.
  */
 export async function listProjects(
   db: Db,
@@ -119,8 +120,12 @@ export async function listProjects(
       ? []
       : await db
           .selectDistinctOn([d.serviceId], {
+            id: d.id,
             serviceId: d.serviceId,
             status: d.status,
+            trigger: d.trigger,
+            commitSha: d.commitSha,
+            commitMessage: d.commitMessage,
             createdAt: d.createdAt,
           })
           .from(d)
@@ -132,12 +137,34 @@ export async function listProjects(
           )
           .orderBy(d.serviceId, desc(d.queuedAt));
   const latestBy = new Map(latest.map((row) => [row.serviceId, row]));
+  const dbs = schema.databases;
+  const databases =
+    projectIds.length === 0
+      ? []
+      : await db
+          .select({
+            id: dbs.id,
+            name: dbs.name,
+            type: dbs.type,
+            status: dbs.status,
+            projectId: dbs.projectId,
+          })
+          .from(dbs)
+          .where(and(inArray(dbs.projectId, projectIds), isNull(dbs.deletedAt)))
+          .orderBy(asc(dbs.createdAt));
 
   const data = visible.map(({ project, role }): ProjectListItem => {
     const own = services.filter((service) => service.projectId === project.id);
     const deployedAt = own
       .map((service) => latestBy.get(service.id)?.createdAt.getTime())
       .filter((time): time is number => time !== undefined);
+    // The newest of the services' latest deployments: what the card's footer shows.
+    const newest = own
+      .flatMap((service) => latestBy.get(service.id) ?? [])
+      .reduce<(typeof latest)[number] | null>(
+        (best, row) => (!best || row.createdAt > best.createdAt ? row : best),
+        null,
+      );
     return {
       ...toProject(project, role),
       services: own.map((service) => ({
@@ -147,6 +174,10 @@ export async function listProjects(
       })),
       lastDeployedAt:
         deployedAt.length > 0 ? new Date(Math.max(...deployedAt)).toISOString() : null,
+      databases: databases
+        .filter((database) => database.projectId === project.id)
+        .map(({ projectId: _projectId, ...database }) => database),
+      latestDeployment: newest && { ...newest, createdAt: newest.createdAt.toISOString() },
     };
   });
   return {

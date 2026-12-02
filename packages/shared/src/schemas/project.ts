@@ -3,6 +3,7 @@ import { DeploymentStatus, ProjectRole } from "../enums";
 import { DatabaseId, ProjectId, ServiceId, UserId } from "../ids";
 import { ResourceName, Slug, Timestamp, VariableKey } from "./common";
 import { Database } from "./database";
+import { Deployment } from "./deployment";
 import { Service } from "./service";
 
 /** A project as stored: what the `project.*` events carry. */
@@ -20,12 +21,27 @@ export type ProjectBase = z.infer<typeof ProjectBase>;
 export const Project = ProjectBase.extend({ role: ProjectRole });
 export type Project = z.infer<typeof Project>;
 
+/** A project's newest deployment, whichever service it's for: the footer of its card. */
+export const ProjectLatestDeployment = Deployment.pick({
+  id: true,
+  serviceId: true,
+  status: true,
+  trigger: true,
+  commitSha: true,
+  commitMessage: true,
+  createdAt: true,
+});
+export type ProjectLatestDeployment = z.infer<typeof ProjectLatestDeployment>;
+
 /** `GET /projects`: each card's services with their latest deployment status. */
 export const ProjectListItem = Project.extend({
   services: z.array(
     z.object({ id: ServiceId, name: ResourceName, status: DeploymentStatus.nullable() }),
   ),
   lastDeployedAt: Timestamp.nullable(),
+  /** Added with UI-03, like `latestDeployment`; an older answer without them has none. */
+  databases: z.array(Database.pick({ id: true, name: true, type: true, status: true })).default([]),
+  latestDeployment: ProjectLatestDeployment.nullable().default(null),
 });
 export type ProjectListItem = z.infer<typeof ProjectListItem>;
 

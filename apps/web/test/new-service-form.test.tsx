@@ -89,6 +89,14 @@ describe("NewServiceForm", () => {
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith(fixtures.services.web));
   });
 
+  it("builds with Railpack, with no builder to choose", async () => {
+    renderForm();
+    await projectChosen();
+    expect(screen.getByText("Built with Railpack.")).toBeTruthy();
+    expect(screen.queryByText("Dockerfile")).toBeNull();
+    expect(screen.queryByRole("radio")).toBeNull();
+  });
+
   it("puts the API's field errors on their inputs", async () => {
     vi.mocked(api.services.create).mockRejectedValue(
       new LiftApiError({

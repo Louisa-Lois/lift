@@ -2,19 +2,16 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CreateServiceBody, isLiftApiError, SERVICE_DEFAULTS, type Service } from "@lift/shared";
-import { PlusIcon } from "lucide-react";
+import { HammerIcon, PlusIcon } from "lucide-react";
 import { useEffect } from "react";
 import { Controller, type FieldPath, useForm } from "react-hook-form";
 import { z } from "zod";
 import { FormField, fieldAria } from "@/components/form-field";
 import { NewProjectDialog } from "@/components/new-project-dialog";
 import type { PickedRepo } from "@/components/repo-picker";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { formMessages } from "@/lib/form-errors";
 import { useBranches } from "@/lib/hooks/use-github";
 import { useProjects } from "@/lib/hooks/use-projects";
@@ -50,8 +47,8 @@ export function initialBranch(defaultBranch: string | null, branches: string[]):
 }
 
 /**
- * "Configure manually" on /new (FE-04): project, name, branch, root directory, port and builder
- * for the picked repo. Creates the service with `deploy: true`, then calls `onCreated`.
+ * "Configure manually" on /new (FE-04): project, name, branch, root directory and port for the
+ * picked repo; Lift builds it with Railpack. Creates the service with `deploy: true`, then calls `onCreated`.
  */
 export function NewServiceForm({
   repo,
@@ -266,56 +263,14 @@ export function NewServiceForm({
         </FormField>
       </div>
 
-      <fieldset className="grid gap-1.5">
-        <legend className="mb-1.5 font-medium text-sm leading-none">Builder</legend>
-        <Controller
-          control={form.control}
-          name="builder"
-          render={({ field }) => (
-            <RadioGroup
-              value={field.value}
-              onValueChange={field.onChange}
-              className="grid gap-2 sm:grid-cols-2"
-            >
-              <Label
-                htmlFor="builder-railpack"
-                className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 font-normal has-[[data-state=checked]]:border-primary"
-              >
-                <RadioGroupItem id="builder-railpack" value="railpack" className="mt-0.5" />
-                <span className="grid gap-1">
-                  <span className="font-medium">Railpack</span>
-                  <span className="text-muted-foreground text-xs">
-                    Detects the language and framework, then builds it. No Dockerfile needed.
-                  </span>
-                </span>
-              </Label>
-              {/* Dockerfile builds arrive with INF-13 (Nov 23). */}
-              <Label
-                htmlFor="builder-dockerfile"
-                className="flex cursor-not-allowed items-start gap-3 rounded-lg border p-3 font-normal opacity-60"
-              >
-                <RadioGroupItem
-                  id="builder-dockerfile"
-                  value="dockerfile"
-                  disabled
-                  className="mt-0.5"
-                />
-                <span className="grid gap-1">
-                  <span className="flex items-center gap-2 font-medium">
-                    Dockerfile
-                    <Badge variant="outline" className="font-normal text-muted-foreground">
-                      Coming soon
-                    </Badge>
-                  </span>
-                  <span className="text-muted-foreground text-xs">
-                    Builds the repo's own Dockerfile.
-                  </span>
-                </span>
-              </Label>
-            </RadioGroup>
-          )}
-        />
-      </fieldset>
+      {/* Lift builds with Railpack only, so there's no builder to choose (UI-03). */}
+      <p className="flex items-start gap-2 rounded-lg border bg-muted/30 p-3 text-muted-foreground text-xs">
+        <HammerIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+        <span>
+          <span className="font-medium text-foreground">Built with Railpack.</span> It detects the
+          language and framework, then builds the app. No Dockerfile needed.
+        </span>
+      </p>
 
       <div>
         <Button type="submit" size="lg" disabled={isSubmitting}>

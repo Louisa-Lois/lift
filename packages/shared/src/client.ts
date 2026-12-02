@@ -14,7 +14,7 @@ import {
   PollCliLoginResponse,
   StartCliLoginResponse,
 } from "./schemas/auth";
-import { cursorPage, HealthResponse } from "./schemas/common";
+import { type CursorPage, cursorPage, HealthResponse } from "./schemas/common";
 import { type CreateDatabaseBody, Database, DatabaseCredentials } from "./schemas/database";
 import { type CreateDeploymentBody, Deployment, DeploymentDetail } from "./schemas/deployment";
 import { Diagnosis } from "./schemas/diagnosis";
@@ -30,7 +30,7 @@ import {
   EditSuggestion,
   type EditSuggestionBody,
 } from "./schemas/editor";
-import { isKnownProjectEvent } from "./schemas/event";
+import { AnyProjectEvent, isKnownProjectEvent, type ProjectEvent } from "./schemas/event";
 import { GithubBranch, GithubFile, GithubRepo, GithubTree } from "./schemas/github";
 import { DeploymentLogEnd, LogLine, LogSnapshot } from "./schemas/logs";
 import { type AddMemberBody, ProjectMember, type UpdateMemberBody } from "./schemas/member";
@@ -79,6 +79,7 @@ type ListParams = { limit?: number; cursor?: string };
 type Query = Record<string, string | number | boolean | undefined>;
 
 const ProjectPage = cursorPage(ProjectListItem);
+const ProjectEventPage = cursorPage(AnyProjectEvent);
 const ServicePage = cursorPage(Service);
 const DeploymentPage = cursorPage(Deployment);
 const GithubRepoPage = cursorPage(GithubRepo);
@@ -265,6 +266,16 @@ export function createLiftClient(options: LiftClientOptions) {
       update: (projectId: string, body: z.input<typeof UpdateProjectBody>) =>
         call("PATCH", `/projects/${segment(projectId)}`, ProjectDetail, { body }),
       delete: (projectId: string) => callVoid("DELETE", `/projects/${segment(projectId)}`),
+      /** `GET /projects/:id/events`: the activity, newest first, known events only. */
+      events: async (
+        projectId: string,
+        params: ListParams = {},
+      ): Promise<CursorPage<ProjectEvent>> => {
+        const page = await call("GET", `/projects/${segment(projectId)}/events`, ProjectEventPage, {
+          query: listQuery(params),
+        });
+        return { data: page.data.filter(isKnownProjectEvent), nextCursor: page.nextCursor };
+      },
       /** `GET /projects/:id/events/stream`: known events only; resume with `lastEventId`. */
       streamEvents: (projectId: string, options?: StreamOptions) =>
         streamProjectEvents(projectId, options),

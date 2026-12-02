@@ -1,8 +1,12 @@
 /** Every TanStack Query key, from one place (docs/prd/02-frontend.md, "Talking to the API"). */
 export const queryKeys = {
   me: ["me"] as const,
+  /** `GET /health`, for the sidebar's status line. */
+  health: ["health"] as const,
   projects: ["projects"] as const,
   project: (projectId: string) => ["project", projectId] as const,
+  /** Not under `project`: invalidating the project on every event would refetch the feed. */
+  activity: (projectId: string) => ["activity", projectId] as const,
   service: (serviceId: string) => ["service", serviceId] as const,
   deployments: (serviceId: string) => ["deployments", serviceId] as const,
   deployment: (deploymentId: string) => ["deployment", deploymentId] as const,

@@ -90,7 +90,60 @@ describe("projects", () => {
     const second = cursorPage(ProjectListItem).parse(
       (await call(ownerApp, owner, "GET", `/projects?limit=1&cursor=${first.nextCursor}`)).json(),
     );
-    expect(second.data[0]).toMatchObject({ slug: "demo-shop", services: [], lastDeployedAt: null });
+    expect(second.data[0]).toMatchObject({
+      slug: "demo-shop",
+      services: [],
+      lastDeployedAt: null,
+      databases: [],
+      latestDeployment: null,
+    });
+  });
+
+  it("lists each project's databases and its newest deployment, for the cards", async () => {
+    const project = await createProject("Cards");
+    const create = async (name: string) => {
+      const response = await call(ownerApp, owner, "POST", `/projects/${project.id}/services`, {
+        name,
+        repo: { owner: "lift-demo", name: "next-hello" },
+        branch: "main",
+      });
+      expect(response.statusCode).toBe(201);
+      return response.json().id as string;
+    };
+    const web = await create("web");
+    const api = await create("api");
+    const deploy = async (serviceId: string) => {
+      const response = await call(
+        ownerApp,
+        owner,
+        "POST",
+        `/services/${serviceId}/deployments`,
+        {},
+      );
+      expect(response.statusCode).toBe(202);
+      return response.json() as { id: string; commitSha: string };
+    };
+    await deploy(web);
+    const newest = await deploy(api);
+    const created = await call(ownerApp, owner, "POST", `/projects/${project.id}/databases`, {
+      type: "postgres",
+    });
+    expect(created.statusCode).toBe(202);
+
+    const list = cursorPage(ProjectListItem).parse(
+      (await call(ownerApp, owner, "GET", "/projects")).json(),
+    );
+    const item = list.data.find((candidate) => candidate.id === project.id);
+    expect(item?.databases).toEqual([
+      expect.objectContaining({ id: created.json().id, type: "postgres", status: "provisioning" }),
+    ]);
+    expect(item?.latestDeployment).toMatchObject({
+      id: newest.id,
+      serviceId: api,
+      status: "queued",
+      trigger: "manual",
+      commitSha: newest.commitSha,
+    });
   });
 
   it("hides a project from someone who isn't a member", async () => {
