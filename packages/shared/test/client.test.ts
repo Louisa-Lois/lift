@@ -128,6 +128,19 @@ const cases: Case[] = [
     returns: fx.page([fx.projectListItem]),
   },
   {
+    // An event type from a newer API is left out, as on the stream.
+    name: "projects.events",
+    call: (c) => c.projects.events(fx.project.id, { limit: 2 }),
+    method: "GET",
+    path: `/projects/${fx.project.id}/events?limit=2`,
+    response: () =>
+      json(200, {
+        data: [fx.events[0], { ...fx.events[1], type: "future.event", data: { any: "thing" } }],
+        nextCursor: "2",
+      }),
+    returns: { data: [fx.events[0]], nextCursor: "2" },
+  },
+  {
     name: "projects.create",
     call: (c) => c.projects.create({ name: "Demo shop" }),
     method: "POST",

@@ -5,29 +5,14 @@ import {
   AUTOFIX_MAX_FIXES,
   type Deployment,
   type Diagnosis,
-  type FailureCategory,
   type LogEntry,
 } from "@lift/shared";
 import { Loader2Icon, SparklesIcon } from "lucide-react";
 import Link from "next/link";
 import { AnsiLine } from "@/components/ansi-line";
 import { Badge } from "@/components/ui/badge";
+import { CATEGORY } from "@/lib/failure-categories";
 import { DIAGNOSIS_WAIT_MS } from "@/lib/hooks/use-diagnosis";
-
-const CATEGORY: Record<FailureCategory, string> = {
-  missing_env_var: "Missing variable",
-  wrong_port: "Wrong port",
-  wrong_start_command: "Wrong start command",
-  wrong_build_command: "Wrong build command",
-  node_version: "Node version",
-  python_version: "Python version",
-  missing_dependency: "Missing dependency",
-  lockfile_mismatch: "Lockfile mismatch",
-  healthcheck_timeout: "Health check timeout",
-  out_of_memory: "Out of memory",
-  code_error: "Code error",
-  unknown: "Unclear",
-};
 
 /**
  * Whether autofix may still be looking at a failure: the app's own failure (not Lift's), on a

@@ -1,7 +1,7 @@
 "use client";
 
 import type { Service } from "@lift/shared";
-import { CodeIcon, ExternalLinkIcon } from "lucide-react";
+import { CodeIcon, ExternalLinkIcon, GitBranchIcon, GitCommitHorizontalIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { RestartServiceButton } from "@/components/deployment-actions";
@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { VariablesTab } from "@/components/variables-tab";
+import { timeAgo } from "@/lib/format";
 
 const TABS = ["deployments", "variables", "logs", "settings"] as const;
 type Tab = (typeof TABS)[number];
@@ -90,6 +91,25 @@ export function ServicePanel({ services, canEdit }: { services: Service[]; canEd
                   <span className="font-mono text-xs">{new URL(service.url).host}</span>
                 )}
               </SheetDescription>
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground text-xs">
+                <span className="flex min-w-0 items-center gap-1">
+                  <GitBranchIcon className="size-3 shrink-0" aria-hidden="true" />
+                  <span className="truncate">
+                    {service.repo.owner}/{service.repo.name} · {service.repo.branch}
+                  </span>
+                </span>
+                {service.latestDeployment ? (
+                  <span className="flex items-center gap-1">
+                    <GitCommitHorizontalIcon className="size-3 shrink-0" aria-hidden="true" />
+                    <span className="font-mono text-foreground">
+                      {service.latestDeployment.commitSha.slice(0, 7)}
+                    </span>
+                    · deployed {timeAgo(service.latestDeployment.createdAt)}
+                  </span>
+                ) : (
+                  <span>Not deployed yet</span>
+                )}
+              </p>
             </SheetHeader>
             <Tabs
               value={tab}

@@ -95,7 +95,7 @@ All public routes sit under `/api/v1`, need a session or bearer token unless mar
 | `GET /github/repos/:owner/:repo/branches` | Branch names | any | web |
 | `GET /github/repos/:owner/:repo/tree?ref=` | File paths and sizes (max 5,000) | any | agent, editor |
 | `GET /github/repos/:owner/:repo/contents?path=&ref=` | One text file (max 1 MB) | any | agent, editor |
-| `GET /projects` · `POST /projects` | List, create | any | all |
+| `GET /projects` · `POST /projects` | List (each with its services' statuses, its databases and its newest deployment), create | any | all |
 | `GET /projects/:id` · `PATCH` · `DELETE` | Read (with services and databases), rename, delete | viewer, editor, owner | all |
 | `GET /projects/:id/members` · `POST` · `PATCH /:userId` · `DELETE /:userId` | Members; invite by GitHub login | viewer, owner | web |
 | `GET /projects/:id/services` · `POST` | List; create from `{ name, repo, branch, rootDir?, builder?, port?, deploy? }`, which also creates the webhook and generated domain | viewer, editor | web, cli, agent |

@@ -9,6 +9,7 @@ import {
 } from "@lift/shared";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useEffectEvent } from "react";
+import { ACTIVITY_LIMIT } from "@/lib/activity";
 import { api } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import { reconnectDelay, wait } from "@/lib/reconnect";
@@ -16,6 +17,12 @@ import { reconnectDelay, wait } from "@/lib/reconnect";
 /** Writes one event into the query cache, so lists and pages update without a reload. */
 export function applyProjectEvent(queryClient: QueryClient, event: ProjectEvent): void {
   const project = queryKeys.project(event.projectId);
+  // The activity feed shows each event as it happens (UI-03), once, newest first.
+  queryClient.setQueryData<CursorPage<ProjectEvent>>(queryKeys.activity(event.projectId), (old) =>
+    old && !old.data.some((item) => item.id === event.id)
+      ? { ...old, data: [event, ...old.data].slice(0, ACTIVITY_LIMIT) }
+      : old,
+  );
   switch (event.type) {
     case "deployment.created":
     case "deployment.status_changed": {

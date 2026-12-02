@@ -105,10 +105,17 @@ function slugFor(name: string): string {
 }
 
 function toListItem(project: ProjectDetail): ProjectListItem {
-  const { services, databases: _databases, ...base } = project;
+  const { services, databases, connections: _connections, ...base } = project;
   const deployed = services.flatMap((service) =>
     service.latestDeployment ? [service.latestDeployment.createdAt] : [],
   );
+  // The newest of the services' latest deployments, in full, for the card's footer.
+  const newest = services
+    .flatMap((service) => {
+      const full = service.latestDeployment && deployments.get(service.latestDeployment.id);
+      return full ? [full] : [];
+    })
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   return {
     ...base,
     services: services.map((service) => ({
@@ -117,6 +124,18 @@ function toListItem(project: ProjectDetail): ProjectListItem {
       status: service.latestDeployment?.status ?? null,
     })),
     lastDeployedAt: deployed.sort().at(-1) ?? null,
+    databases: databases.map(({ id, name, type, status }) => ({ id, name, type, status })),
+    latestDeployment: newest
+      ? {
+          id: newest.id,
+          serviceId: newest.serviceId,
+          status: newest.status,
+          trigger: newest.trigger,
+          commitSha: newest.commitSha,
+          commitMessage: newest.commitMessage,
+          createdAt: newest.createdAt,
+        }
+      : null,
   };
 }
 
@@ -746,6 +765,12 @@ export const handlers = [
       { status: 201 },
     );
   }),
+  // The demo project's history (fixtures.events); a project made in mock mode has none yet.
+  http.get(api("/projects/:projectId/events"), ({ params }) =>
+    HttpResponse.json(
+      fixtures.page(fixtures.events.filter((event) => event.projectId === params.projectId)),
+    ),
+  ),
   // Nothing happens on its own in mock mode, so the project stream only sends heartbeats.
   http.get(api("/projects/:projectId/events/stream"), ({ request }) =>
     eventStream(request.signal, (send) => heartbeats(request.signal, send)),

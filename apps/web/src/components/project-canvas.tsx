@@ -71,7 +71,7 @@ export function ProjectCanvas({
   return (
     <div className="relative rounded-xl border bg-[radial-gradient(var(--color-border)_1px,transparent_1px)] bg-size-[20px_20px] p-4 sm:p-6">
       <CanvasLines connections={connections} live={live} />
-      <div className="relative grid grid-cols-[minmax(0,1fr)] gap-8 md:grid-cols-[minmax(0,1fr)_minmax(16rem,21rem)] md:gap-x-20">
+      <div className="relative grid grid-cols-[minmax(0,1fr)] gap-8 md:grid-cols-[minmax(0,1fr)_minmax(15rem,19rem)] md:gap-x-16">
         <section aria-labelledby="services-heading" className="flex flex-col gap-3">
           <h2 id="services-heading" className="font-medium text-muted-foreground text-sm">
             Services
