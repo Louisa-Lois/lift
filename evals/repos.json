@@ -290,7 +290,7 @@
     "ref": "8040713bec421edf06f16b95fb2075fd3e944e16",
     "stack": "node-http",
     "golden": {
-      "services": [{ "type": "web", "port": 3000, "startCommand": "node server.js" }],
+      "services": [{ "type": "web", "port": 3000, "startCommand": null }],
       "databases": [],
       "requiredVariables": ["GREETING"]
     },
@@ -322,7 +322,7 @@
     "ref": "aef99193247223449959ac84305ae669ae6ba9ea",
     "stack": "node-http",
     "golden": {
-      "services": [{ "type": "web", "port": 8080, "startCommand": "node server.js" }],
+      "services": [{ "type": "web", "port": 8080, "startCommand": null }],
       "databases": [],
       "requiredVariables": []
     },
@@ -383,7 +383,7 @@
   {
     "id": "broken-lockfile-mismatch-01",
     "repo": "Lift-platform/next-hello",
-    "ref": "9b366689d55e33c38e5126ccd07ecd776e669dc5",
+    "ref": "0532c3ba06b62fa5b278539d7abed1c5bcb25d0c",
     "stack": "nextjs",
     "golden": {
       "services": [{ "type": "web", "port": 3000, "startCommand": null }],
@@ -393,7 +393,7 @@
     "breakage": {
       "branch": "lyse/AI-05-lockfile-mismatch",
       "category": "lockfile_mismatch",
-      "description": "package.json pins Next.js to 16.4.5 while package-lock.json still pins 16.4.6."
+      "description": "The project installs with pnpm; package.json pins Next.js 16.4.5 while pnpm-lock.yaml still pins 16.4.6, so pnpm install --frozen-lockfile fails."
     }
   },
   {
@@ -415,7 +415,7 @@
   {
     "id": "broken-out-of-memory-01",
     "repo": "Lift-platform/next-hello",
-    "ref": "ceaab6e36d9a1e6ded0324424e632daa347ffdcd",
+    "ref": "e42b269d508434a2b5812279f628a50dfe6c365f",
     "stack": "nextjs",
     "golden": {
       "services": [{ "type": "web", "port": 3000, "startCommand": null }],
@@ -425,7 +425,7 @@
     "breakage": {
       "branch": "lyse/AI-05-out-of-memory",
       "category": "out_of_memory",
-      "description": "The build process is restricted to a 32 MiB Node.js heap."
+      "description": "The build script sets NODE_OPTIONS=--max-old-space-size=32, so next build and its workers run out of heap."
     }
   },
   {

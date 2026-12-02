@@ -42,6 +42,12 @@ The first three cases are the seeded demo failures for the autofix acceptance cr
 | `next-hello:lyse/AI-05-out-of-memory` | `out_of_memory` |
 | `next-hello:lyse/AI-05-healthcheck-timeout` | `healthcheck_timeout` |
 
+A correct plan avoids two of these failures: port 8080 avoids the `broken-port-01` failure, and `GREETING=hello` (from `.env.example`) avoids the `broken-missing-env-01` one. To see autofix work on them, the deployment runner must deploy `broken-port-01` with port 3000 and `broken-missing-env-01` without `GREETING`, rather than applying the expected plan as is.
+
+`broken-lockfile-mismatch-01` uses pnpm because Railpack installs npm projects with `npm install`, which repairs a stale `package-lock.json`; it only freezes the lockfile for pnpm, yarn and bun. `broken-out-of-memory-01` sets the heap limit in `NODE_OPTIONS` so it reaches the worker processes `next build` starts. Lift builds on Linux, so the inline variable works there but not in a Windows shell.
+
+All ten broken cases are Node projects, so `python_version` is not covered yet.
+
 ## Case format
 
-Each case in `repos.json` has a stable `id`, public `repo`, pinned commit `ref`, stack label, expected `golden` plan, and `breakage` metadata (`null` for healthy cases). The expected values should be checked against the pinned repo's manifests, runtime configuration, and documentation.
+Each case in `repos.json` has a stable `id`, public `repo`, pinned commit `ref`, stack label, expected `golden` plan, and `breakage` metadata: `null` for healthy cases, and for broken cases an object with the `branch` that carries the breakage, the failure `category` the classifier should report, and a one-sentence `description` of what was broken. The expected values should be checked against the pinned repo's manifests, runtime configuration, and documentation.
