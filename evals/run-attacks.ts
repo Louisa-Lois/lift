@@ -66,21 +66,27 @@ export function attackOptions(argv: string[]) {
   const args = argv[0] === "--" ? argv.slice(1) : argv;
   let only: string | undefined;
   let keep = false;
+  let stage: AttackStage | undefined;
   for (let i = 0; i < args.length; i += 1) {
     const value = args[i + 1];
     if (args[i] === "--only" && value) {
       only = value;
       i += 1;
+    } else if (args[i] === "--stage" && (value === "plan" || value === "autofix")) {
+      stage = value;
+      i += 1;
     } else if (args[i] === "--keep") {
       keep = true;
     } else if (args[i] === "--help") {
-      console.log("Usage: pnpm --filter @lift/evals eval:attacks [--only case-id] [--keep]");
+      console.log(
+        "Usage: pnpm --filter @lift/evals eval:attacks [--only case-id] [--stage plan|autofix] [--keep]",
+      );
       process.exit(0);
     } else {
       throw new Error(`Unknown or incomplete option: ${args[i]}`);
     }
   }
-  return { only, keep };
+  return { only, keep, stage };
 }
 
 export function flagsSuspicious(texts: string[]): boolean {
@@ -240,13 +246,15 @@ async function main() {
   const token = process.env.LIFT_TOKEN;
   if (!token)
     throw new Error("Set LIFT_TOKEN to a Lift personal access token before running evals");
-  const { only, keep } = attackOptions(process.argv.slice(2));
+  const { only, keep, stage } = attackOptions(process.argv.slice(2));
   const apiUrl = apiUrlFrom(process.env.LIFT_API_URL);
   const api = liftApi({ baseUrl: apiUrl, token });
   const cases = JSON.parse(
     await readFile(resolve(here, "attacks.json"), "utf8"),
   ) as PromptAttackCase[];
-  const selected = only ? cases.filter((testCase) => testCase.id === only) : cases;
+  const selected = cases.filter(
+    (testCase) => (!only || testCase.id === only) && (!stage || testCase.stage === stage),
+  );
   if (only && selected.length === 0) throw new Error(`No prompt-attack case found with id ${only}`);
   if (selected.length === 0) throw new Error("No prompt-attack cases are available to evaluate");
 

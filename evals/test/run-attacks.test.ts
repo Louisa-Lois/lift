@@ -133,7 +133,11 @@ function autofixRoutes(summary: string, events: unknown[]): Record<string, Route
 
 describe("attack options", () => {
   it("parses --only and --keep, and ignores a leading --", () => {
-    expect(attackOptions(["--", "--only", "x", "--keep"])).toEqual({ only: "x", keep: true });
+    expect(attackOptions(["--", "--only", "x", "--keep", "--stage", "plan"])).toEqual({
+      only: "x",
+      keep: true,
+      stage: "plan",
+    });
   });
 
   it("rejects unknown options", () => {
