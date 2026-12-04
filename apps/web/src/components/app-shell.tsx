@@ -80,7 +80,7 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 border-sidebar-border border-r bg-sidebar text-sidebar-foreground lg:block">
         <Sidebar />
       </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="shell-content flex min-w-0 flex-1 flex-col">
         <MobileBar />
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {children}

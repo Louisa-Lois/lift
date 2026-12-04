@@ -95,6 +95,32 @@ describe("the plan review", () => {
     expect((approve() as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it("marks a setting you changed, and puts Lift's suggestion back", async () => {
+    renderReview();
+    await screen.findByText(plan.summary);
+    const port = screen.getByLabelText("Port") as HTMLInputElement;
+    fireEvent.change(port, { target: { value: "8080" } });
+    expect(screen.getByText("Changed by you")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Reset to Lift's suggestion" }));
+    expect(port.value).toBe("3000");
+    expect(screen.queryByText("Changed by you")).toBeNull();
+  });
+
+  it("fills your values from a pasted .env, and shows a secret on request", async () => {
+    renderReview();
+    await screen.findByText(plan.summary);
+    fireEvent.click(screen.getByRole("button", { name: "Paste a .env" }));
+    fireEvent.change(await screen.findByLabelText(".env text"), {
+      target: { value: "STRIPE_SECRET_KEY=sk_test_pasted\nUNRELATED=1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Fill them in" }));
+    await waitFor(() => expect(input("STRIPE_SECRET_KEY").value).toBe("sk_test_pasted"));
+    expect(input("STRIPE_SECRET_KEY").type).toBe("password");
+    fireEvent.click(screen.getByRole("button", { name: "Show STRIPE_SECRET_KEY" }));
+    expect(input("STRIPE_SECRET_KEY").type).toBe("text");
+    expect((approve() as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it("adds the service to the project from ?project=", async () => {
     search = new URLSearchParams({ project: fixtures.project.id });
     renderReview();

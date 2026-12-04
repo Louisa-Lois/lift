@@ -4,40 +4,43 @@
  * movement is all here. Only transforms and opacity move, so it stays cheap, and nothing moves for
  * anyone who prefers reduced motion.
  */
-.pup {
-  position: relative;
-  display: inline-block;
-  line-height: 0;
-  vertical-align: bottom;
-}
-.pup-body {
-  position: relative;
-  display: block;
-  transform-origin: 50% 96%;
-}
-.pup-base {
-  position: relative;
-  z-index: 1;
-  display: block;
-  width: 100%;
-  max-width: none;
-  height: auto;
-}
-.pup-layer {
-  position: absolute;
-  max-width: none;
-  pointer-events: none;
-}
-.pup-tail {
-  /* Under the body, so the cut where it joins stays hidden as it swings */
-  z-index: 0;
-}
-.pup-lid {
-  z-index: 2;
-  opacity: 0;
-}
-.pup-fx {
-  transform-origin: 50% 50%;
+/* In the components layer, so a utility on <Pup> (hidden, absolute, w-…) always wins. */
+@layer components {
+  .pup {
+    position: relative;
+    display: inline-block;
+    line-height: 0;
+    vertical-align: bottom;
+  }
+  .pup-body {
+    position: relative;
+    display: block;
+    transform-origin: 50% 96%;
+  }
+  .pup-base {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    max-width: none;
+    height: auto;
+  }
+  .pup-layer {
+    position: absolute;
+    max-width: none;
+    pointer-events: none;
+  }
+  .pup-tail {
+    /* Under the body, so the cut where it joins stays hidden as it swings */
+    z-index: 0;
+  }
+  .pup-lid {
+    z-index: 2;
+    opacity: 0;
+  }
+  .pup-fx {
+    transform-origin: 50% 50%;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

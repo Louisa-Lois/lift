@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { AtmosphereKit } from "@/components/marketing/style-guide-atmosphere";
 import {
   LogoAndRocket,
   MascotGallery,
@@ -773,6 +774,14 @@ export function StyleGuide() {
           intro="Lift's mascot: a pup in a helmet too big for it. Every pose is cut out with no floor shadow, so it sits in any scene."
         >
           <MascotGallery />
+        </Section>
+
+        <Section
+          id="atmosphere"
+          title="The Atmosphere"
+          intro="Where Lift's AI lives: the sky behind the AI screens, the AI mark, and the pieces they share. Switch light and dark to see Day and Twilight."
+        >
+          <AtmosphereKit />
         </Section>
 
         <Section

@@ -1,0 +1,219 @@
+/* Ask Lift in the Atmosphere (UI-03): the drawer, its messages and the floating button. */
+
+.ask-drawer.zone-atmosphere {
+  background: linear-gradient(to bottom, var(--background), var(--sky-bottom) 85%);
+}
+.ask-header {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+}
+.ask-header > :not(.sky) {
+  position: relative;
+  z-index: 1;
+}
+.ask-header .sky {
+  opacity: 0.9;
+}
+.ask-header-pup {
+  margin-bottom: -0.35rem;
+}
+.look-only {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  width: fit-content;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--card) 80%, transparent);
+  padding: 0.05rem 0.5rem;
+  color: var(--foreground);
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+
+/* A question: a soft cloud in the zone's primary colour */
+.ask-question {
+  max-width: 85%;
+  border-radius: 1.4rem 1.4rem 0.5rem 1.4rem;
+  background: var(--primary);
+  padding: 0.55rem 0.9rem;
+  color: var(--primary-foreground);
+}
+.ask-avatar {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 46% 54% 52% 48% / 52% 46% 54% 48%;
+  background: var(--card);
+  box-shadow: 0 4px 14px -8px var(--overlay, var(--lift-deep-space));
+}
+.ask-answer-text {
+  border-radius: 0.5rem 1.4rem 1.4rem 1.4rem;
+  background: var(--card);
+  padding: 0.7rem 0.95rem;
+  color: var(--card-foreground);
+  box-shadow: 0 10px 28px -22px var(--overlay, var(--lift-deep-space));
+}
+/* A caret at the end while the answer is still being written */
+.ask-answer-text.is-streaming > :last-child::after {
+  content: "";
+  display: inline-block;
+  width: 0.45rem;
+  height: 1em;
+  margin-left: 0.15rem;
+  border-radius: 2px;
+  background: var(--primary);
+  vertical-align: text-bottom;
+}
+.ask-failed {
+  border-radius: 1rem;
+  background: color-mix(in oklab, var(--destructive) 12%, var(--card));
+  padding: 0.5rem 0.8rem;
+  font-size: 0.8rem;
+}
+
+/* What Lift looked at: a trail that folds away once it has answered */
+.tool-trail-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  padding: 0.15rem 0.5rem 0.15rem 0.35rem;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+.tool-trail-toggle:hover {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.tool-trail-toggle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.tool-trail-chevron {
+  transition: rotate 0.2s ease;
+}
+.tool-trail[data-open] .tool-trail-chevron {
+  rotate: 180deg;
+}
+.tool-trail-list {
+  display: none;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0.35rem 0 0 0.55rem;
+  border-left: 2px dotted var(--border);
+  padding-left: 0.75rem;
+}
+.tool-trail[data-open] .tool-trail-list {
+  display: flex;
+}
+
+.ask-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  border: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+  border-radius: 1.4rem 1.6rem 1.4rem 1.2rem;
+  background: var(--card);
+  padding: 0.65rem 0.95rem;
+  text-align: left;
+  transition:
+    translate 0.15s ease,
+    border-color 0.15s ease;
+}
+.ask-suggestion:hover {
+  border-color: var(--primary);
+  translate: 0.2rem 0;
+}
+.ask-suggestion:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.ask-composer {
+  border-top: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+}
+.ask-box {
+  border: 1px solid var(--input);
+  border-radius: 1.5rem;
+  background: var(--card);
+  padding: 0.4rem 0.4rem 0.4rem 0.9rem;
+  transition: border-color 0.15s ease;
+}
+.ask-box:focus-within {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 30%, transparent);
+}
+
+/* The floating button: the pup peeks over its top edge */
+.ask-float {
+  position: fixed;
+  right: max(1.25rem, env(safe-area-inset-right, 0px));
+  bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.ask-float.zone-atmosphere {
+  background-color: transparent;
+}
+.ask-float-pup {
+  width: 3.4rem;
+  margin-bottom: -1.15rem;
+  pointer-events: none;
+}
+.ask-float-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(135deg, var(--ai-mark-from), var(--ai-mark-to)) border-box;
+  padding: 0.55rem 1rem;
+  color: var(--foreground);
+  font-weight: 600;
+  font-size: 0.875rem;
+  box-shadow: 0 14px 30px -14px var(--overlay, var(--lift-deep-space));
+  transition: translate 0.15s ease;
+}
+.ask-float-button kbd {
+  border-radius: 0.35rem;
+  background: var(--muted);
+  padding: 0 0.3rem;
+  color: var(--muted-foreground);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 400;
+}
+.ask-float-button:hover {
+  translate: 0 -2px;
+}
+.ask-float-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ask-float:hover .ask-float-pup .pup-body {
+    animation: pup-boop 0.6s ease-out;
+  }
+  .ask-answer-text.is-streaming > :last-child::after {
+    animation: ask-caret 1s steps(2, start) infinite;
+  }
+}
+@keyframes ask-caret {
+  to {
+    visibility: hidden;
+  }
+}
+@media (max-width: 639px) {
+  .ask-float-pup {
+    width: 2.8rem;
+  }
+}

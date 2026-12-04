@@ -1,6 +1,7 @@
 import type { Deployment, DeploymentTrigger, RepoRef } from "@lift/shared";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AiMark } from "@/components/atmosphere/ai-mark";
 import { StatusBadge } from "@/components/status-badge";
 import { formatDuration, timeAgo } from "@/lib/format";
 
@@ -53,6 +54,9 @@ export function DeploymentRow({
         {deployment.commitMessage ?? "No commit message"}
       </Link>
       <span className="hidden text-muted-foreground text-xs sm:inline">
+        {deployment.trigger === "agent" ? (
+          <AiMark className="mr-1 inline size-3 align-[-1px]" />
+        ) : null}
         {TRIGGERS[deployment.trigger]}
         {deployment.commitAuthor ? ` · ${deployment.commitAuthor}` : ""}
       </span>
