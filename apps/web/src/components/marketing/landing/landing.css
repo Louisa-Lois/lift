@@ -1,0 +1,243 @@
+/*
+ * The landing page: a lift-off told by scrolling. Ground at the top, then the Atmosphere, then
+ * Orbit; the rocket stays on screen down the right while the world scrolls past it. Every colour
+ * is a brand-kit variable; zone classes on each section give its cards and text that zone's theme.
+ */
+
+.landing {
+  --rh: 34vh;
+  --nav-h: 4rem;
+  overflow-x: clip;
+}
+
+.landing-content {
+  position: relative;
+  margin-inline: auto;
+  max-width: 80rem;
+  padding-inline: max(16px, 4vw);
+}
+
+.landing-band {
+  position: relative;
+  overflow: hidden;
+}
+.landing-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Ground */
+.landing-hero {
+  position: relative;
+  min-height: calc(100vh - var(--nav-h));
+  overflow: hidden;
+  color: var(--lift-linen-beige);
+  background: linear-gradient(
+    to bottom,
+    var(--lift-aubergine) 0%,
+    var(--lift-claret) 45%,
+    var(--lift-rain-boots) 78%,
+    var(--lift-heat-marker) 90%,
+    var(--lift-sunlit-amber) 100%
+  );
+}
+.landing-band--ground {
+  background: linear-gradient(to bottom, var(--lift-dark-green) 0, var(--background) 24rem);
+}
+.landing-pad {
+  position: absolute;
+  right: 10vw;
+  bottom: 0;
+  width: calc(var(--rh) * 1.2);
+  height: calc(var(--rh) * 0.48);
+}
+.landing-hero-pup {
+  position: absolute;
+  z-index: 1;
+  right: calc(10vw + var(--rh) * 0.95);
+  bottom: calc(var(--rh) * 0.02);
+  width: calc(var(--rh) * 0.5);
+  height: auto;
+}
+.landing-hero-rocket {
+  display: none;
+}
+/* Once the rocket lifts off, the pup is aboard rather than on the ground. */
+.landing-hero-pup {
+  transition:
+    opacity 0.5s ease,
+    transform 0.8s ease;
+}
+@media (min-width: 768px) {
+  .landing[data-launched] .landing-hero-pup {
+    opacity: 0;
+    transform: translate(40%, -30%) scale(0.8);
+  }
+}
+
+/* Atmosphere: from the ground's colour up through the clouds, darkening towards space. */
+.landing-band--atmosphere {
+  background: linear-gradient(
+    to bottom,
+    var(--lift-aubergine) 0%,
+    var(--lift-claret) 18%,
+    var(--lift-orchid-dream) 42%,
+    var(--lift-prussian-blue) 72%,
+    var(--lift-midnight-nebula) 100%
+  );
+}
+
+/* Orbit */
+.landing-band--orbit {
+  background: linear-gradient(
+    to bottom,
+    var(--lift-midnight-nebula) 0%,
+    var(--lift-void-indigo) 30%,
+    var(--lift-deep-space) 100%
+  );
+}
+.landing-limb {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 15rem;
+}
+.landing-nebula {
+  display: none;
+}
+
+/* The rocket's rail: sticky down the right of the three zones, then it flies off. */
+.landing-rail {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  width: calc(10vw + var(--rh) * 1.2);
+  pointer-events: none;
+}
+:root .landing .landing-stage.ascent {
+  position: sticky;
+  inset: auto;
+  top: var(--nav-h);
+  height: calc(100vh - var(--nav-h));
+  overflow: visible;
+  background: none;
+}
+.landing-stage[data-phase="atmosphere"] .ascent-rocket {
+  transform: translateY(-30vh);
+}
+.landing-stage[data-phase="orbit"] .ascent-rocket {
+  transform: translateY(-34vh);
+}
+
+@media (min-width: 768px) {
+  .landing-story .landing-content {
+    padding-right: calc(10vw + var(--rh) * 1.2 + 2rem);
+  }
+}
+
+/* The closing call to action, the same in every theme. */
+.landing-cta {
+  color: var(--lift-cloud-white);
+  background: linear-gradient(120deg, var(--lift-deep-violet), var(--lift-nebula-purple));
+}
+
+/* Light mode: Morning, Day and Nebula. */
+:root:not(.dark) .landing {
+  --ascent-hill-far: var(--lift-moss-green);
+  --ascent-hill-mid: var(--lift-stormy-teal);
+  --ascent-cloud: var(--lift-frost);
+}
+:root:not(.dark) .landing-hero {
+  color: var(--lift-dark-green);
+  background: linear-gradient(
+    to bottom,
+    var(--lift-icy-aqua) 0%,
+    var(--lift-sky-wash) 45%,
+    var(--lift-linen-beige) 78%,
+    var(--lift-starlight-gold) 100%
+  );
+}
+:root:not(.dark) .landing-band--atmosphere {
+  background: linear-gradient(
+    to bottom,
+    var(--lift-linen-beige) 0%,
+    var(--lift-icy-aqua) 20%,
+    var(--lift-sky-blue) 50%,
+    var(--lift-iced-denim) 78%,
+    var(--lift-cobalt-sky) 100%
+  );
+}
+:root:not(.dark) .landing-band--orbit {
+  background: linear-gradient(
+    to bottom,
+    var(--lift-cobalt-sky) 0%,
+    var(--lift-vivid-indigo) 25%,
+    var(--lift-nebula-purple) 60%,
+    var(--lift-deep-violet) 100%
+  );
+}
+:root:not(.dark) .landing-nebula {
+  display: inline;
+  opacity: 0.45;
+  filter: blur(60px);
+}
+:root:not(.dark) .landing-stage .ascent-rocket-art {
+  filter: drop-shadow(0 0 8px var(--lift-frost));
+}
+
+/* Phones: no rail, so the pup flies on its own beside each zone's heading. */
+.landing-phone-flyer {
+  position: absolute;
+  top: 2rem;
+  right: max(16px, 4vw);
+  width: 7.5rem;
+  transform: rotate(24deg);
+}
+.landing-phone-flyer--orbit {
+  top: 7rem;
+  transform: rotate(8deg);
+}
+
+/* Phones: no rail; the rocket waits on its pad in the hero. */
+@media (max-width: 767px) {
+  .landing {
+    --rh: 24vh;
+  }
+  .landing-rail {
+    display: none;
+  }
+  .landing-pad {
+    right: 4vw;
+  }
+  .landing-hero {
+    min-height: calc(100svh - var(--nav-h));
+    padding-bottom: calc(var(--rh) * 1.2);
+  }
+  .landing-hero-pup {
+    right: calc(4vw + var(--rh) * 0.95);
+  }
+  .landing-hero-rocket {
+    display: block;
+    position: absolute;
+    right: calc(4vw + var(--rh) * 0.4);
+    bottom: calc(var(--rh) * 0.14);
+    height: var(--rh);
+    width: calc(var(--rh) * 0.403);
+  }
+  .landing-hero-rocket svg {
+    display: block;
+    height: 100%;
+    width: 100%;
+  }
+  .landing-limb {
+    height: 6rem;
+  }
+  .landing-hero-rocket .ascent-flame {
+    transform: scaleY(0);
+  }
+}
