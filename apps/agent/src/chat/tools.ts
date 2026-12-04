@@ -1,0 +1,476 @@
+import type Anthropic from "@anthropic-ai/sdk";
+import {
+  type Deployment,
+  type DeploymentDetail,
+  DeploymentId,
+  type Diagnosis,
+  FilePath,
+  LiftApiError,
+  LOG_SNAPSHOT_MAX_LINES,
+  type ProjectDetail,
+  type ProjectEvent,
+  type Service,
+  ServiceId,
+} from "@lift/shared";
+import { z } from "zod";
+import { stripAnsi } from "../autofix/gather";
+import { redact } from "../guardrails/redact";
+import { untrusted } from "../guardrails/untrusted";
+import type { LiftApi } from "../lift-api";
+
+/**
+ * Ask Lift's tools (PRD 03, "Ops chat", the read-only half). Each one reads the public API as the
+ * person asking, through the agent's `lift_svc_` credential, which the API lets only read and
+ * never shows a secret. On top of that, every ID the model passes must belong to the project the
+ * question is about, checked here before anything is fetched, and everything that came from
+ * outside Lift (logs, files, commit messages) is redacted and wrapped as untrusted. None of these
+ * rules lives only in the prompt.
+ */
+
+/** Build logs: the last 150 lines unless the model asks for more, and never more than 400. */
+export const BUILD_LOG_DEFAULT_LINES = 150;
+export const BUILD_LOG_MAX_LINES = 400;
+/** Runtime logs, the same. */
+export const RUNTIME_LOG_DEFAULT_LINES = 150;
+export const RUNTIME_LOG_MAX_LINES = 400;
+/** A line longer than this is cut: one minified bundle shouldn't fill the conversation. */
+export const LOG_LINE_MAX_CHARS = 500;
+/** A file is cut here (PRD 03 allows 100 KB; this keeps a question within the daily budget). */
+export const FILE_MAX_CHARS = 30_000;
+/** The repo tree lists at most this many paths. */
+export const TREE_MAX_PATHS = 400;
+export const DEPLOYMENTS_DEFAULT = 5;
+export const DEPLOYMENTS_MAX = 20;
+export const ACTIVITY_DEFAULT = 15;
+export const ACTIVITY_MAX = 30;
+
+/** What every tool works from: the API as the person, and the project as the question found it. */
+export interface ChatScope {
+  api: LiftApi;
+  project: ProjectDetail;
+  /** Deployments seen so far (the snapshot's, then any listed), to name them on the chips. */
+  deployments: Map<string, { serviceId: string; commitSha: string }>;
+  now: () => Date;
+}
+
+/** A tool's input names something outside this project, or something that isn't there. */
+export class OutOfScope extends Error {
+  override readonly name = "OutOfScope";
+}
+
+interface ChatTool<S extends z.ZodType> {
+  description: string;
+  input: S;
+  /** The person's chip ("Read web's build log"), from the input alone, before anything runs. */
+  summary: (input: z.output<S>, scope: ChatScope) => string;
+  /** The model's view of the result. */
+  run: (input: z.output<S>, scope: ChatScope) => Promise<string>;
+}
+
+const tool = <S extends z.ZodType>(definition: ChatTool<S>) => definition;
+
+const short = (sha: string) => sha.slice(0, 7);
+
+function serviceIn(scope: ChatScope, serviceId: string): Service {
+  const service = scope.project.services.find((candidate) => candidate.id === serviceId);
+  if (!service) {
+    throw new OutOfScope(
+      `There's no service ${serviceId} in this project. Use a service ID from the project snapshot.`,
+    );
+  }
+  return service;
+}
+
+const nameOf = (scope: ChatScope, serviceId: string) =>
+  scope.project.services.find((service) => service.id === serviceId)?.name ?? "a service";
+
+/** Fetches a deployment, then refuses it unless it belongs to one of this project's services. */
+async function deploymentIn(scope: ChatScope, deploymentId: string): Promise<DeploymentDetail> {
+  const deployment = await scope.api.deployments.get(deploymentId);
+  const ours = scope.project.services.some((service) => service.id === deployment.serviceId);
+  if (!ours || deployment.projectId !== scope.project.id) {
+    throw new OutOfScope(`Deployment ${deploymentId} isn't in this project.`);
+  }
+  remember(scope, deployment);
+  return deployment;
+}
+
+type DeploymentLike = Partial<Deployment> &
+  Pick<Deployment, "id" | "status" | "commitSha" | "createdAt">;
+
+/** A deployment as the model reads it: what happened, never its image or container IDs. */
+export function deploymentFacts(deployment: DeploymentLike) {
+  return {
+    id: deployment.id,
+    status: deployment.status,
+    commit: short(deployment.commitSha),
+    ...(deployment.commitMessage !== undefined ? { commitMessage: deployment.commitMessage } : {}),
+    ...(deployment.trigger ? { trigger: deployment.trigger } : {}),
+    ...(deployment.errorCode ? { errorCode: deployment.errorCode } : {}),
+    ...(deployment.errorMessage ? { errorMessage: deployment.errorMessage } : {}),
+    createdAt: deployment.createdAt,
+    ...(deployment.finishedAt ? { finishedAt: deployment.finishedAt } : {}),
+  };
+}
+
+/** "web's deploy 488692b" when it's been seen, else its ID's end. */
+function deploymentName(scope: ChatScope, deploymentId: string): string {
+  const seen = scope.deployments.get(deploymentId);
+  return seen
+    ? `${nameOf(scope, seen.serviceId)}'s deploy ${short(seen.commitSha)}`
+    : `deployment …${deploymentId.slice(-6)}`;
+}
+
+const remember = (
+  scope: ChatScope,
+  deployment: Pick<Deployment, "id" | "serviceId" | "commitSha">,
+) =>
+  scope.deployments.set(deployment.id, {
+    serviceId: deployment.serviceId,
+    commitSha: deployment.commitSha,
+  });
+
+function serviceFacts(service: Service) {
+  return {
+    id: service.id,
+    name: service.name,
+    repo: `${service.repo.owner}/${service.repo.name}`,
+    branch: service.repo.branch,
+    rootDir: service.rootDir,
+    builder: service.builder,
+    buildCommand: service.buildCommand,
+    startCommand: service.startCommand,
+    port: service.port,
+    healthcheckPath: service.healthcheckPath,
+    memoryMb: service.memoryMb,
+    autofix: service.autofix,
+    url: service.url,
+    activeDeploymentId: service.activeDeploymentId,
+    latestDeployment: service.latestDeployment ? deploymentFacts(service.latestDeployment) : null,
+  };
+}
+
+const LogLines = (count: { max: number; default: number }) =>
+  z.number().int().min(1).max(count.max).default(count.default);
+
+/** Numbered as the deployment page numbers them, so "line 42" means the same line there. */
+function numbered(lines: { n: number; stream: string; text: string }[]): string {
+  return lines
+    .map(({ n, stream, text }) => {
+      const cut = text.length > LOG_LINE_MAX_CHARS ? `${text.slice(0, LOG_LINE_MAX_CHARS)}…` : text;
+      return `${n} [${stream}] ${cut}`;
+    })
+    .join("\n");
+}
+
+function describeEvent(event: ProjectEvent) {
+  const data = event.data as Record<string, unknown>;
+  const pick = (key: string) => (key in data ? { [key]: data[key] } : {});
+  return {
+    at: event.createdAt,
+    type: event.type,
+    actor: event.actorType,
+    ...pick("serviceId"),
+    ...pick("status"),
+    ...pick("previousStatus"),
+    ...("commitSha" in data && typeof data.commitSha === "string"
+      ? { commit: short(data.commitSha) }
+      : {}),
+    ...pick("commitMessage"),
+    ...pick("keys"),
+    ...pick("name"),
+  };
+}
+
+export const CHAT_TOOLS = {
+  list_services: tool({
+    description:
+      "Lists the project's services with their settings and latest deployment. The project snapshot already has this; call it again only to see a change since.",
+    input: z.object({}),
+    summary: () => "Listed the services",
+    async run(_input, scope) {
+      const page = await scope.api.services.list(scope.project.id);
+      const ours = page.data.filter((service) =>
+        scope.project.services.some((known) => known.id === service.id),
+      );
+      return untrusted("services", JSON.stringify(ours.map(serviceFacts)));
+    },
+  }),
+
+  get_service: tool({
+    description:
+      "One service's settings: repo, branch, root directory, build and start commands, port, health check path, memory, autofix, URL, and its latest deployment.",
+    input: z.object({ serviceId: ServiceId }),
+    summary: ({ serviceId }, scope) => `Checked ${nameOf(scope, serviceId)}'s settings`,
+    async run({ serviceId }, scope) {
+      serviceIn(scope, serviceId);
+      const service = await scope.api.services.get(serviceId);
+      return untrusted(`settings of ${service.name}`, JSON.stringify(serviceFacts(service)));
+    },
+  }),
+
+  list_deployments: tool({
+    description:
+      "A service's deployments, newest first: status, commit, trigger, error code and message, and times.",
+    input: z.object({
+      serviceId: ServiceId,
+      limit: z.number().int().min(1).max(DEPLOYMENTS_MAX).default(DEPLOYMENTS_DEFAULT),
+    }),
+    summary: ({ serviceId }, scope) => `Looked at ${nameOf(scope, serviceId)}'s deployments`,
+    async run({ serviceId, limit }, scope) {
+      const service = serviceIn(scope, serviceId);
+      const page = await scope.api.deployments.list(serviceId, { limit });
+      for (const deployment of page.data) remember(scope, deployment);
+      return untrusted(
+        `deployments of ${service.name}`,
+        JSON.stringify(page.data.map(deploymentFacts)),
+      );
+    },
+  }),
+
+  get_deployment: tool({
+    description:
+      "One deployment in detail, with its timeline and, if it failed, Lift's diagnosis: the failure's category, a summary, the build log lines that show it, and what autofix did or suggested.",
+    input: z.object({ deploymentId: DeploymentId }),
+    summary: ({ deploymentId }, scope) => `Opened ${deploymentName(scope, deploymentId)}`,
+    async run({ deploymentId }, scope) {
+      const deployment = await deploymentIn(scope, deploymentId);
+      let diagnosis: Diagnosis | null = null;
+      if (deployment.status === "failed") {
+        try {
+          diagnosis = await scope.api.deployments.diagnosis(deploymentId);
+        } catch (error) {
+          if (!(error instanceof LiftApiError && error.status === 404)) throw error;
+        }
+      }
+      const facts = {
+        ...deploymentFacts(deployment),
+        service: nameOf(scope, deployment.serviceId),
+        commitAuthor: deployment.commitAuthor,
+        rollbackOf: deployment.rollbackOf,
+        timeline: deployment.timeline,
+        diagnosis: diagnosis && {
+          category: diagnosis.category,
+          summary: diagnosis.summary,
+          evidenceLines: diagnosis.evidence,
+          attempt: diagnosis.attempt,
+          status: diagnosis.status,
+          actions: diagnosis.actions.map((action) => ({
+            summary: action.summary,
+            status: action.status,
+          })),
+        },
+      };
+      return untrusted(`deployment ${deploymentId}`, JSON.stringify(facts));
+    },
+  }),
+
+  get_build_logs: tool({
+    description: `A deployment's build and deploy log: its last lines (${BUILD_LOG_DEFAULT_LINES} unless you ask for up to ${BUILD_LOG_MAX_LINES}), numbered from the log's first line as the deployment page shows them.`,
+    input: z.object({
+      deploymentId: DeploymentId,
+      tail: LogLines({ max: BUILD_LOG_MAX_LINES, default: BUILD_LOG_DEFAULT_LINES }),
+    }),
+    summary: ({ deploymentId }, scope) =>
+      `Read the build log of ${deploymentName(scope, deploymentId)}`,
+    async run({ deploymentId, tail }, scope) {
+      const deployment = await deploymentIn(scope, deploymentId);
+      // The whole log (up to the snapshot's cap), so the numbers match the deployment page.
+      const snapshot = await scope.api.deployments.logs(deploymentId, {
+        tail: LOG_SNAPSHOT_MAX_LINES,
+      });
+      const lines = snapshot.data
+        .map((entry, index) => ({
+          n: index + 1,
+          stream: entry.stream,
+          text: stripAnsi(entry.line),
+        }))
+        .slice(-tail);
+      const label = `build log of ${nameOf(scope, deployment.serviceId)} at ${short(deployment.commitSha)}`;
+      return untrusted(label, lines.length > 0 ? numbered(lines) : "(the log is empty)");
+    },
+  }),
+
+  get_runtime_logs: tool({
+    description: `What a running service printed: its newest lines (${RUNTIME_LOG_DEFAULT_LINES} unless you ask for up to ${RUNTIME_LOG_MAX_LINES}). \`query\` keeps only lines containing it, ignoring case; \`sinceMinutes\` keeps only the last N minutes.`,
+    input: z.object({
+      serviceId: ServiceId,
+      query: z.string().trim().min(1).max(200).optional(),
+      sinceMinutes: z
+        .number()
+        .int()
+        .min(1)
+        .max(7 * 24 * 60)
+        .optional(),
+      limit: LogLines({ max: RUNTIME_LOG_MAX_LINES, default: RUNTIME_LOG_DEFAULT_LINES }),
+    }),
+    summary: ({ serviceId, query }, scope) =>
+      query
+        ? `Searched ${nameOf(scope, serviceId)}'s logs for “${query.slice(0, 40)}”`
+        : `Read ${nameOf(scope, serviceId)}'s logs`,
+    async run({ serviceId, query, sinceMinutes, limit }, scope) {
+      const service = serviceIn(scope, serviceId);
+      const since =
+        sinceMinutes === undefined
+          ? undefined
+          : new Date(scope.now().getTime() - sinceMinutes * 60_000).toISOString();
+      const snapshot = await scope.api.services.logs(serviceId, {
+        ...(query ? { q: query } : {}),
+        ...(since ? { since } : {}),
+        limit,
+      });
+      const lines = snapshot.data.map((entry, index) => ({
+        n: index + 1,
+        stream: entry.stream,
+        text: `${entry.ts} ${stripAnsi(entry.line)}`,
+      }));
+      return untrusted(
+        `runtime log of ${service.name}`,
+        lines.length > 0 ? numbered(lines) : "(no lines match)",
+      );
+    },
+  }),
+
+  list_variables: tool({
+    description:
+      "A service's variable names and where each came from (you, a database, Lift, the assistant). Values never reach you: ask the person to check one in the Variables tab.",
+    input: z.object({ serviceId: ServiceId }),
+    summary: ({ serviceId }, scope) => `Listed ${nameOf(scope, serviceId)}'s variable names`,
+    async run({ serviceId }, scope) {
+      const service = serviceIn(scope, serviceId);
+      const page = await scope.api.variables.list(serviceId);
+      // Names and sources only: the API masks values for this credential, and not even the
+      // masked form (its last characters) goes to the model.
+      const names = page.data.map((variable) => ({ key: variable.key, source: variable.source }));
+      return untrusted(`variable names of ${service.name}`, JSON.stringify(names));
+    },
+  }),
+
+  read_repo_tree: tool({
+    description: `The files in a service's repo at its branch (at most ${TREE_MAX_PATHS} paths), with sizes in bytes.`,
+    input: z.object({ serviceId: ServiceId }),
+    summary: ({ serviceId }, scope) => {
+      const service = scope.project.services.find((candidate) => candidate.id === serviceId);
+      return service ? `Listed the files in ${service.repo.name}` : "Listed a repo's files";
+    },
+    async run({ serviceId }, scope) {
+      const service = serviceIn(scope, serviceId);
+      const { owner, name, branch } = service.repo;
+      const tree = await scope.api.github.tree(owner, name, { ref: branch });
+      const files = tree.files.slice(0, TREE_MAX_PATHS).map((file) => `${file.path} ${file.size}`);
+      const cut = tree.truncated || tree.files.length > TREE_MAX_PATHS;
+      return untrusted(
+        `files in ${owner}/${name}@${branch}`,
+        `${files.join("\n")}${cut ? "\n(more files not listed)" : ""}`,
+      );
+    },
+  }),
+
+  read_file: tool({
+    description: `One file from a service's repo at its branch, as text (cut at ${FILE_MAX_CHARS.toLocaleString("en-US")} characters). The path is from the repo's root.`,
+    input: z.object({ serviceId: ServiceId, path: FilePath }),
+    summary: ({ path }) => `Read ${path.split("/").slice(-2).join("/")}`,
+    async run({ serviceId, path }, scope) {
+      const service = serviceIn(scope, serviceId);
+      const { owner, name, branch } = service.repo;
+      const file = await scope.api.github.contents(owner, name, path, { ref: branch });
+      const content =
+        file.content.length > FILE_MAX_CHARS
+          ? `${file.content.slice(0, FILE_MAX_CHARS)}\n(cut at ${FILE_MAX_CHARS} characters)`
+          : file.content;
+      return untrusted(`${owner}/${name}@${branch}:${path}`, content);
+    },
+  }),
+
+  list_activity: tool({
+    description:
+      "The project's recent activity, newest first: deployments starting and ending, commits from the editor, variable keys changed, members joining, and the assistant's diagnoses.",
+    input: z.object({
+      limit: z.number().int().min(1).max(ACTIVITY_MAX).default(ACTIVITY_DEFAULT),
+    }),
+    summary: () => "Read the project's activity",
+    async run({ limit }, scope) {
+      const page = await scope.api.projects.events(scope.project.id, { limit });
+      return untrusted("project activity", JSON.stringify(page.data.map(describeEvent)));
+    },
+  }),
+} as const;
+
+export type ChatToolName = keyof typeof CHAT_TOOLS;
+export const CHAT_TOOL_NAMES = Object.keys(CHAT_TOOLS) as ChatToolName[];
+
+/**
+ * The tools as the model sees them, in a fixed order: the list is part of the cached prefix, and
+ * changing it mid-conversation would invalidate the model's earlier thinking. Inputs stream as
+ * they're written (`eager_input_streaming`), so the API doesn't check them: `runTool` does.
+ */
+export const CHAT_TOOL_DEFINITIONS: Anthropic.Tool[] = CHAT_TOOL_NAMES.map((name) => {
+  const { $schema: _ignored, ...schema } = z.toJSONSchema(CHAT_TOOLS[name].input, {
+    io: "input",
+  }) as Record<string, unknown>;
+  return {
+    name,
+    description: CHAT_TOOLS[name].description,
+    input_schema: { ...schema, type: "object" } as Anthropic.Tool.InputSchema,
+    eager_input_streaming: true,
+  };
+});
+
+/** A tool the model named: exactly, or by a different letter case when that's unambiguous. */
+export function resolveToolName(name: string): ChatToolName | null {
+  if (name in CHAT_TOOLS) return name as ChatToolName;
+  const matches = CHAT_TOOL_NAMES.filter((known) => known.toLowerCase() === name.toLowerCase());
+  return matches.length === 1 ? (matches[0] ?? null) : null;
+}
+
+export type ToolOutcome =
+  | { ok: true; summary: string; content: string }
+  | { ok: false; summary: string | null; content: string };
+
+/**
+ * Runs one tool call: checks the name and the input, then the scope, then reads. A failure is an
+ * answer for the model (`is_error`), never a crash: it can try another way or explain.
+ */
+export async function runTool(
+  call: { name: string; input: unknown },
+  scope: ChatScope,
+  onStart: (summary: string) => void,
+): Promise<ToolOutcome> {
+  const name = resolveToolName(call.name);
+  if (!name) {
+    return {
+      ok: false,
+      summary: null,
+      content: `There's no tool called ${call.name}. The tools are: ${CHAT_TOOL_NAMES.join(", ")}.`,
+    };
+  }
+  const definition = CHAT_TOOLS[name] as ChatTool<z.ZodType>;
+  const parsed = definition.input.safeParse(call.input ?? {});
+  if (!parsed.success) {
+    const problems = parsed.error.issues.map(
+      (issue) => `${issue.path.join(".") || "input"}: ${issue.message}`,
+    );
+    return {
+      ok: false,
+      summary: null,
+      content: `The input for ${name} isn't valid: ${problems.join("; ")}.`,
+    };
+  }
+  onStart(definition.summary(parsed.data, scope));
+  // Asked again once it ran: by then a deployment it read can be named ("web's deploy 3f9c2a1").
+  const after = () => definition.summary(parsed.data, scope);
+  try {
+    const content = await definition.run(parsed.data, scope);
+    return { ok: true, summary: after(), content };
+  } catch (error) {
+    if (error instanceof OutOfScope) return { ok: false, summary: after(), content: error.message };
+    if (error instanceof LiftApiError) {
+      return {
+        ok: false,
+        summary: after(),
+        content: `Lift's API answered ${error.status}: ${redact(error.detail)}`,
+      };
+    }
+    throw error;
+  }
+}

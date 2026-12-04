@@ -2,7 +2,7 @@
 
 The dashboard and the live editor (Next.js App Router). **Owner:** WS2 Front end. **Spec:** [docs/prd/02-frontend.md](../../docs/prd/02-frontend.md).
 
-**Today:** the app shell with its sidebar, sign-in, the projects page, Deploy from GitHub, deployments with live logs (FE-01 to FE-05), variables (FE-07), databases (FE-08), runtime logs with search in the service panel's Logs tab (FE-09), API tokens (part of FE-11), and the live editor (FE-13) with "Edit with AI", which shows the assistant's rewrite of the selected code as a diff before anything changes.
+**Today:** the app shell with its sidebar, sign-in, the projects page, Deploy from GitHub, deployments with live logs (FE-01 to FE-05), variables (FE-07), databases (FE-08), runtime logs with search in the service panel's Logs tab (FE-09), API tokens (part of FE-11), the live editor (FE-13) with "Edit with AI", which shows the assistant's rewrite of the selected code as a diff before anything changes, and Ask Lift: a drawer on every project page (the Ask Lift button, or ⌘J / Ctrl+J) where the assistant answers questions about the project as it looks things up, read-only. A failed deployment has "Ask Lift why".
 - Tailwind CSS v4 and shadcn/ui take every colour, font and radius from `src/styles/theme.css`, which Louisa owns (`docs/briefs/louisa-design.md`).
 - Signed-in screens live in `src/app/(app)/`, behind a guard that sends signed-out visitors to `/login?next=…`. The sign-in page explains invite-only and failed sign-ins.
 - The sidebar (UI-03) links the main pages and the docs, lists the services of the project you're in with live status dots, and shows whether Lift's API answers; on phones it's a drawer. The editor keeps a slim top bar.

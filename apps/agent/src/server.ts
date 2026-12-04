@@ -2,7 +2,11 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import {
   AGENT_USER_HEADER,
+  type AgentChatEnd,
+  type AgentChatLine,
+  AgentChatRequest,
   AgentPlanRequest,
+  AgentSessionId,
   EditSuggestionBody,
   ERROR_STATUS,
   type ErrorCode,
@@ -12,10 +16,11 @@ import {
 } from "@lift/shared";
 import Fastify, { type FastifyInstance, type FastifyReply } from "fastify";
 import type { Budget } from "./budget";
+import { answerQuestion, CHAT_TIME_MS } from "./chat/chat";
 import { EDIT_TIME_MS, EditFailed, EditRefused, suggestEdit } from "./editor/edit";
 import type { Env } from "./env";
-import type { RepoReader } from "./lift-api";
-import { BudgetSpent, createLlm, type Model, newTask, TooManyCalls } from "./llm";
+import type { LiftApi, RepoReader } from "./lift-api";
+import { BudgetSpent, type ChatModel, createLlm, type Model, newTask, TooManyCalls } from "./llm";
 import { PLAN_TIME_MS, PlanFailed, planRepo } from "./planner/planner";
 import type { Prompts } from "./prompts";
 
@@ -26,6 +31,45 @@ export interface AgentDeps {
   model: Model | null;
   /** The API's GitHub reads as one user; null without AGENT_SERVICE_TOKEN. */
   repoFor: ((userId: string) => RepoReader) | null;
+  /** Ask Lift's model; null without ANTHROPIC_API_KEY. */
+  chatModel?: ChatModel | null;
+  /** The public API as one user (read-only), for Ask Lift; null without AGENT_SERVICE_TOKEN. */
+  apiAs?: ((userId: string) => LiftApi) | null;
+}
+
+/**
+ * How an answer that failed part-way ends, in words for the person. The stream has started by
+ * then, so it can't be an HTTP error any more: the last line says what happened.
+ */
+function chatEndFor(error: unknown): AgentChatEnd | null {
+  if (error instanceof BudgetSpent) {
+    return {
+      outcome: "failed",
+      detail: "You've used today's AI budget. It resets at midnight UTC.",
+    };
+  }
+  if (error instanceof TooManyCalls) {
+    return { outcome: "stopped", detail: "Lift ran out of time on this question." };
+  }
+  if (error instanceof LiftApiError) {
+    return {
+      outcome: "failed",
+      detail:
+        error.status === 404
+          ? "This project doesn't exist, or you aren't a member."
+          : `Lift couldn't read the project (${error.status}).`,
+    };
+  }
+  if (error instanceof Anthropic.APIError) {
+    return {
+      outcome: "failed",
+      detail:
+        error instanceof Anthropic.APIConnectionTimeoutError
+          ? "The AI provider didn't answer in time. Try again."
+          : `The AI provider answered ${error.status ?? "with an error"}. Try again in a minute.`,
+    };
+  }
+  return null;
 }
 
 class Problem extends Error {
@@ -115,6 +159,7 @@ export function buildServer(
   const llm = deps.model
     ? createLlm({
         model: deps.model,
+        chatModel: deps.chatModel ?? null,
         budget: deps.budget,
         dailyBudget: env.AGENT_DAILY_TOKEN_BUDGET,
         log: app.log,
@@ -198,5 +243,75 @@ export function buildServer(
     }
   });
 
+  /**
+   * Ask Lift (the read-only part of AI-08): one question about a project, as one user. The answer
+   * streams back as newline-delimited JSON (AgentChatLine): text and tool calls as they happen,
+   * then `end`. Problems found before it starts (a spent budget, no model) are plain HTTP errors.
+   */
+  app.post("/chat/:sessionId/messages", async (request, reply) => {
+    const userId = UserId.safeParse(request.headers[AGENT_USER_HEADER.toLowerCase()]);
+    if (!userId.success) {
+      throw new Problem("validation_failed", `Send ${AGENT_USER_HEADER} with the user's ID.`);
+    }
+    const sessionId = AgentSessionId.safeParse(
+      (request.params as { sessionId?: string }).sessionId,
+    );
+    const body = AgentChatRequest.safeParse(request.body);
+    if (!sessionId.success || !body.success) {
+      throw new Problem("validation_failed", "Send the project, the question and its history.");
+    }
+    if (!llm || !deps.chatModel || !deps.apiAs) {
+      throw new Problem(
+        "upstream_unavailable",
+        "The assistant isn't set up on this server (ANTHROPIC_API_KEY or AGENT_SERVICE_TOKEN is missing).",
+      );
+    }
+    const task = newTask({ kind: "user", id: userId.data }, CHAT_TIME_MS);
+    if ((await deps.budget.spent(task.subject)) >= env.AGENT_DAILY_TOKEN_BUDGET) {
+      throw new Problem(
+        "rate_limited",
+        `You've used today's AI budget (${env.AGENT_DAILY_TOKEN_BUDGET.toLocaleString("en-US")} input tokens). It resets at midnight UTC.`,
+      );
+    }
+
+    reply.hijack();
+    const raw = reply.raw;
+    raw.writeHead(200, {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+    });
+    // The API hanging up (the person pressed Stop, or left) cancels the model call.
+    const controller = new AbortController();
+    raw.on("close", () => controller.abort());
+    const emit = (line: AgentChatLine) => {
+      if (!raw.writableEnded && !raw.destroyed) raw.write(`${JSON.stringify(line)}\n`);
+    };
+    const started = Date.now();
+    let end: AgentChatEnd;
+    try {
+      end = await answerQuestion(
+        { llm, prompts: deps.prompts, api: deps.apiAs(userId.data), log: request.log },
+        body.data,
+        task,
+        emit,
+        controller.signal,
+      );
+    } catch (error) {
+      const known = chatEndFor(error);
+      if (!known) request.log.error({ err: error }, "Ask Lift failed");
+      end = known ?? { outcome: "failed", detail: "Lift couldn't answer this time. Try again." };
+    }
+    request.log.info(
+      {
+        session: sessionId.data,
+        outcome: end.outcome,
+        calls: task.calls,
+        ms: Date.now() - started,
+      },
+      "Ask Lift answered",
+    );
+    emit({ event: "end", data: end });
+    if (!raw.writableEnded) raw.end();
+  });
   return app;
 }
