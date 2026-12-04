@@ -60,7 +60,7 @@
   height: 0;
   will-change: transform;
 }
-.landing-crew img {
+.landing-crew > .pup {
   position: absolute;
   max-width: none;
   height: auto;
@@ -314,7 +314,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .landing-crew img {
+  .landing-crew > .pup {
     animation: none;
     transition: none;
   }

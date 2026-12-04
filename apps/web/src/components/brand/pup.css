@@ -1,0 +1,459 @@
+/*
+ * The pup, alive. Each pose is its drawing cut into layers (scripts/rig-pup.py): the body, the
+ * tail, eyelids, and the marks around it. At rest they line up into the original drawing; the
+ * movement is all here. Only transforms and opacity move, so it stays cheap, and nothing moves for
+ * anyone who prefers reduced motion.
+ */
+.pup {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+  vertical-align: bottom;
+}
+.pup-body {
+  position: relative;
+  display: block;
+  transform-origin: 50% 96%;
+}
+.pup-base {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: auto;
+}
+.pup-layer {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+}
+.pup-tail {
+  /* Under the body, so the cut where it joins stays hidden as it swings */
+  z-index: 0;
+}
+.pup-lid {
+  z-index: 2;
+  opacity: 0;
+}
+.pup-fx {
+  transform-origin: 50% 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* ── The whole pup ─────────────────────────────────────────────────────── */
+  .pup-body {
+    animation: pup-breathe 3.2s ease-in-out var(--pup-offset, 0s) infinite;
+  }
+  .pup[data-motion="perk"] .pup-body {
+    animation: pup-perk 3s ease-in-out var(--pup-offset, 0s) infinite;
+  }
+  .pup[data-motion="work"] .pup-body {
+    animation:
+      pup-work 1.2s ease-in-out var(--pup-offset, 0s) infinite,
+      pup-breathe 3.2s ease-in-out var(--pup-offset, 0s) infinite;
+  }
+  .pup[data-motion="tilt"] .pup-body {
+    animation:
+      pup-tilt 3.4s ease-in-out var(--pup-offset, 0s) infinite alternate,
+      pup-breathe 3.2s ease-in-out var(--pup-offset, 0s) infinite;
+  }
+  .pup[data-motion="sigh"] .pup-body {
+    animation: pup-sigh 5s ease-in-out var(--pup-offset, 0s) infinite;
+  }
+  .pup[data-motion="float"] .pup-body {
+    animation: pup-float 2.6s ease-in-out var(--pup-offset, 0s) infinite alternate;
+  }
+  .pup[data-motion="gallop"] .pup-body {
+    animation: pup-gallop 0.56s ease-in-out var(--pup-offset, 0s) infinite;
+  }
+  .pup[data-motion="snooze"] .pup-body {
+    animation: pup-snooze 4.2s ease-in-out var(--pup-offset, 0s) infinite;
+  }
+  .pup[data-motion="hop"] .pup-body {
+    animation: pup-hop 1.6s ease-in-out var(--pup-offset, 0s) infinite;
+  }
+  .pup[data-motion="ponder"] .pup-body {
+    animation:
+      pup-ponder 4.4s ease-in-out var(--pup-offset, 0s) infinite alternate,
+      pup-breathe 3.6s ease-in-out var(--pup-offset, 0s) infinite;
+  }
+
+  /* ── The tail ──────────────────────────────────────────────────────────── */
+  .pup-tail {
+    animation: pup-wag 0.9s ease-in-out var(--pup-offset, 0s) infinite alternate;
+  }
+  .pup[data-wag="fast"] .pup-tail {
+    animation-duration: 0.26s;
+  }
+  .pup[data-wag="droop"] .pup-tail {
+    animation-name: pup-wag-small;
+    animation-duration: 1.8s;
+  }
+  .pup[data-wag="sleepy"] .pup-tail {
+    animation-name: pup-wag-small;
+    animation-duration: 2.6s;
+  }
+  .pup[data-wag="none"] .pup-tail {
+    animation: none;
+  }
+
+  /* ── Blinking ──────────────────────────────────────────────────────────── */
+  .pup-lid {
+    animation: pup-blink var(--pup-blink-every, 4.5s) linear var(--pup-offset, 0s) infinite;
+  }
+
+  /* ── The marks around it ───────────────────────────────────────────────── */
+  .pup-fx {
+    --pup-fx-delay: calc(var(--pup-offset, 0s) + var(--pup-i, 0) * -0.45s);
+  }
+  .pup-fx[data-fx="flicker"] {
+    animation: pup-flicker 0.9s ease-in-out var(--pup-fx-delay) infinite alternate;
+  }
+  .pup-fx[data-fx="twinkle"] {
+    animation: pup-twinkle 2s ease-in-out var(--pup-fx-delay) infinite;
+  }
+  .pup-fx[data-fx="wiggle"] {
+    transform-origin: 50% 90%;
+    animation: pup-wiggle 1.3s ease-in-out var(--pup-fx-delay) infinite alternate;
+  }
+  .pup-fx[data-fx="spin"] {
+    animation: pup-spin 3s linear var(--pup-fx-delay) infinite;
+  }
+  .pup-fx[data-fx="pop"] {
+    animation: pup-pop 2.2s ease-out var(--pup-fx-delay) infinite;
+  }
+  .pup-fx[data-fx="float"] {
+    animation: pup-fx-float 3.2s ease-in-out var(--pup-fx-delay) infinite alternate;
+  }
+  .pup-fx[data-fx="streak"] {
+    animation: pup-streak 0.8s ease-in var(--pup-fx-delay) infinite;
+  }
+  .pup-fx[data-fx="zzz"] {
+    animation: pup-zzz 2.8s ease-in-out var(--pup-fx-delay) infinite;
+  }
+  .pup-fx[data-fx="bob"] {
+    animation: pup-bob 4s ease-in-out var(--pup-fx-delay) infinite alternate;
+  }
+  .pup-fx[data-fx="pulse"] {
+    animation: pup-pulse 1.6s ease-in-out calc(var(--pup-i, 0) * 0.35s) infinite;
+  }
+
+  /* ── A pat: point at it and it hops and wags harder ────────────────────── */
+  @media (hover: hover) {
+    .pup:hover .pup-body {
+      animation: pup-boop 0.6s ease-out;
+    }
+    .pup:hover .pup-tail {
+      animation-name: pup-wag;
+      animation-duration: 0.2s;
+    }
+  }
+}
+
+@keyframes pup-breathe {
+  0%,
+  100% {
+    scale: 1 1;
+  }
+  50% {
+    scale: 1.012 1.022;
+  }
+}
+@keyframes pup-perk {
+  0%,
+  100% {
+    translate: 0 0;
+    scale: 1 1;
+  }
+  30% {
+    scale: 1.012 1.022;
+  }
+  62% {
+    translate: 0 0;
+    scale: 1 1;
+  }
+  70% {
+    translate: 0 0;
+    scale: 1.04 0.95;
+  }
+  77% {
+    translate: 0 -5%;
+    scale: 0.98 1.04;
+  }
+  85% {
+    translate: 0 0;
+    scale: 1.03 0.97;
+  }
+  92% {
+    scale: 1 1;
+  }
+}
+@keyframes pup-work {
+  0%,
+  60%,
+  100% {
+    rotate: 0deg;
+  }
+  15% {
+    rotate: -2.5deg;
+  }
+  30% {
+    rotate: 0.6deg;
+  }
+  45% {
+    rotate: -2deg;
+  }
+}
+@keyframes pup-tilt {
+  from {
+    rotate: -2.5deg;
+  }
+  to {
+    rotate: 2deg;
+  }
+}
+@keyframes pup-sigh {
+  0%,
+  100% {
+    translate: 0 0;
+    scale: 1 1;
+  }
+  40% {
+    translate: 0 -1%;
+    scale: 1.015 1.03;
+  }
+  62% {
+    translate: 0 0.6%;
+    scale: 1.01 0.985;
+  }
+}
+@keyframes pup-float {
+  from {
+    translate: 0 2%;
+    rotate: -2deg;
+  }
+  to {
+    translate: 0 -4%;
+    rotate: 2deg;
+  }
+}
+@keyframes pup-gallop {
+  0%,
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+    scale: 1 1;
+  }
+  25% {
+    translate: 0 -5%;
+    rotate: -3deg;
+    scale: 0.99 1.02;
+  }
+  55% {
+    translate: 0 0;
+    rotate: 1deg;
+  }
+  65% {
+    scale: 1.03 0.97;
+  }
+}
+@keyframes pup-snooze {
+  0%,
+  100% {
+    scale: 1 1;
+  }
+  45% {
+    scale: 1.02 1.045;
+  }
+}
+@keyframes pup-hop {
+  0%,
+  60%,
+  100% {
+    translate: 0 0;
+    scale: 1 1;
+  }
+  12% {
+    translate: 0 0;
+    scale: 1.05 0.94;
+  }
+  30% {
+    translate: 0 -9%;
+    scale: 0.97 1.04;
+  }
+  48% {
+    translate: 0 0;
+    scale: 1.04 0.96;
+  }
+}
+@keyframes pup-ponder {
+  from {
+    rotate: -1.2deg;
+  }
+  to {
+    rotate: 1.6deg;
+  }
+}
+@keyframes pup-boop {
+  0% {
+    translate: 0 0;
+    scale: 1 1;
+  }
+  20% {
+    scale: 1.06 0.93;
+  }
+  50% {
+    translate: 0 -8%;
+    scale: 0.97 1.05;
+  }
+  80% {
+    translate: 0 0;
+    scale: 1.03 0.97;
+  }
+  100% {
+    scale: 1 1;
+  }
+}
+@keyframes pup-wag {
+  from {
+    rotate: -8deg;
+  }
+  to {
+    rotate: 10deg;
+  }
+}
+@keyframes pup-wag-small {
+  from {
+    rotate: -3deg;
+  }
+  to {
+    rotate: 4deg;
+  }
+}
+@keyframes pup-blink {
+  0%,
+  93% {
+    opacity: 0;
+  }
+  94%,
+  97% {
+    opacity: 1;
+  }
+  98%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes pup-flicker {
+  from {
+    opacity: 1;
+    scale: 1;
+  }
+  to {
+    opacity: 0.35;
+    scale: 0.86;
+  }
+}
+@keyframes pup-twinkle {
+  0%,
+  100% {
+    opacity: 0.55;
+    scale: 0.7;
+    rotate: 0deg;
+  }
+  50% {
+    opacity: 1;
+    scale: 1.15;
+    rotate: 25deg;
+  }
+}
+@keyframes pup-wiggle {
+  from {
+    rotate: -12deg;
+  }
+  to {
+    rotate: 10deg;
+  }
+}
+@keyframes pup-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes pup-pop {
+  0%,
+  60%,
+  100% {
+    scale: 1;
+  }
+  70% {
+    scale: 1.18;
+  }
+  80% {
+    scale: 0.94;
+  }
+  90% {
+    scale: 1.05;
+  }
+}
+@keyframes pup-fx-float {
+  from {
+    translate: 0 0;
+    rotate: -1.5deg;
+  }
+  to {
+    translate: 0 -6%;
+    rotate: 1.5deg;
+  }
+}
+@keyframes pup-streak {
+  0% {
+    translate: 6% -4%;
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    translate: -10% 6%;
+    opacity: 0;
+  }
+}
+@keyframes pup-zzz {
+  0% {
+    translate: -10% 18%;
+    scale: 0.6;
+    opacity: 0;
+  }
+  25%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    translate: 8% -12%;
+    scale: 1.1;
+    opacity: 0;
+  }
+}
+@keyframes pup-bob {
+  from {
+    translate: 0 0;
+    rotate: -6deg;
+  }
+  to {
+    translate: 0 -10%;
+    rotate: 6deg;
+  }
+}
+@keyframes pup-pulse {
+  0%,
+  100% {
+    opacity: 0.6;
+    scale: 0.85;
+  }
+  50% {
+    opacity: 1;
+    scale: 1.1;
+  }
+}
