@@ -221,10 +221,7 @@ export function DomainsSection({ service, canEdit }: { service: Service; canEdit
   const custom = rows.filter((domain) => domain.kind === "custom").length;
 
   return (
-    <section
-      aria-labelledby="domains-heading"
-      className="flex flex-col gap-3 rounded-lg border p-4"
-    >
+    <section aria-labelledby="domains-heading" className="pebble flex flex-col gap-3 p-4">
       <div className="flex flex-col gap-1">
         <h3 id="domains-heading" className="font-medium">
           Domains

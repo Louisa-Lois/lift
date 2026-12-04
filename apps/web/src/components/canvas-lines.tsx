@@ -81,26 +81,38 @@ export function CanvasLines({
       className="pointer-events-none absolute inset-0 size-full overflow-visible"
     >
       {lines.map((line) => (
-        <path
-          key={line.key}
-          data-connection={line.key}
-          d={line.d}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={1.5}
-          strokeDasharray={line.live ? "6 6" : undefined}
-          className={line.live ? "text-primary" : "text-muted-foreground/40"}
-        >
-          {line.live && !still ? (
-            <animate
-              attributeName="stroke-dashoffset"
-              from="24"
-              to="0"
-              dur="1s"
-              repeatCount="indefinite"
-            />
-          ) : null}
-        </path>
+        <g key={line.key}>
+          <path
+            data-connection={line.key}
+            d={line.d}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={line.live ? 2 : 1.5}
+            strokeLinecap="round"
+            strokeDasharray={line.live ? "6 6" : undefined}
+            className={line.live ? "orbit-path is-live" : "orbit-path"}
+          >
+            {line.live && !still ? (
+              <animate
+                attributeName="stroke-dashoffset"
+                from="24"
+                to="0"
+                dur="1s"
+                repeatCount="indefinite"
+              />
+            ) : null}
+          </path>
+          {/* A small satellite travelling the path: the connection is in use */}
+          {still ? null : (
+            <circle r={line.live ? 4 : 3} className="orbit-sat">
+              <animateMotion
+                dur={line.live ? "2.4s" : "6s"}
+                repeatCount="indefinite"
+                path={line.d}
+              />
+            </circle>
+          )}
+        </g>
       ))}
     </svg>
   );

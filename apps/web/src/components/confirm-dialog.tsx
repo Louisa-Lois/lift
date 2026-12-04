@@ -1,6 +1,7 @@
 "use client";
 
 import { type MouseEvent, type ReactNode, useId, useState } from "react";
+import { Pup, type PupPose } from "@/components/brand/pup";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,6 +38,8 @@ export interface ConfirmDialogProps {
    * it succeeds. If it throws, the dialog stays open: show the error from inside it.
    */
   onConfirm: () => Promise<unknown>;
+  /** The pup at the top of the dialog: alert by default, or a pose that fits. */
+  pup?: PupPose | null;
 }
 
 /** "Are you sure?" before rollback, cancel, restart, revoke and delete (PRD 02, FE-10). */
@@ -52,6 +55,7 @@ export function ConfirmDialog({
   destructive = false,
   confirmPhrase,
   onConfirm,
+  pup = "alert",
 }: ConfirmDialogProps) {
   const [ownOpen, setOwnOpen] = useState(false);
   const [typed, setTyped] = useState("");
@@ -86,8 +90,9 @@ export function ConfirmDialog({
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
       {trigger ? <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger> : null}
-      <AlertDialogContent>
+      <AlertDialogContent className="confirm-dialog">
         <AlertDialogHeader>
+          {pup ? <Pup pose={pup} className="mb-1 w-16" /> : null}
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="grid gap-2">{description}</div>

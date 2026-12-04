@@ -1,23 +1,41 @@
 "use client";
 
+import type { ProjectDetail } from "@lift/shared";
 import { isLiftApiError } from "@lift/shared";
-import { FolderGit2Icon, PlusIcon, SettingsIcon } from "lucide-react";
+import { PlusIcon, SettingsIcon } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ActivityFeed } from "@/components/activity-feed";
 import { AskLiftButton } from "@/components/ask-lift/ask-lift";
+import { Pup, type PupPose } from "@/components/brand/pup";
 import { DatabasesSection } from "@/components/databases-section";
 import { EmptyState } from "@/components/empty-state";
+import { LiveDot, MissionStat } from "@/components/orbit/orbit-pieces";
+import { OrbitScreen } from "@/components/orbit/orbit-screen";
 import { ProjectCanvas } from "@/components/project-canvas";
+import { ProjectMark } from "@/components/project-card";
 import { ServicePanel } from "@/components/service-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { plural, timeAgo } from "@/lib/format";
+import { timeAgo } from "@/lib/format";
 import { useProjectEvents } from "@/lib/hooks/use-project-events";
 import { useProject } from "@/lib/hooks/use-projects";
 
 const ROLES = { owner: null, editor: "Editor", viewer: "Viewer" } as const;
+
+/** The pup that fits the project's health: something broke, something's on its way, all live. */
+function healthOf(services: ProjectDetail["services"]): { pose: PupPose; live: number } {
+  const statuses = services.map((service) => service.latestDeployment?.status);
+  const live = services.filter((service) => service.activeDeploymentId).length;
+  if (statuses.includes("failed")) return { pose: "failed", live };
+  if (statuses.some((status) => status === "building")) return { pose: "building", live };
+  if (statuses.some((status) => status === "deploying" || status === "queued")) {
+    return { pose: "running", live };
+  }
+  if (live > 0 && live === services.length) return { pose: "success", live };
+  return { pose: "standing", live };
+}
 
 /**
  * /p/[projectId]: the project canvas (FE-06) with its services and databases, and the project's
@@ -30,16 +48,19 @@ export function ProjectOverview({ projectId }: { projectId: string }) {
 
   if (project.isPending) {
     return (
-      <div role="status" aria-label="Loading project" className="flex flex-col gap-6">
-        <Skeleton className="h-7 w-48" />
-        <Skeleton className="h-40 rounded-lg" />
-      </div>
+      <OrbitScreen>
+        <div role="status" aria-label="Loading project" className="flex flex-col gap-6">
+          <Skeleton className="h-36 rounded-[1.75rem]" />
+          <Skeleton className="h-72 rounded-[1.75rem]" />
+        </div>
+      </OrbitScreen>
     );
   }
   if (project.isError) {
     const missing = isLiftApiError(project.error) && project.error.status === 404;
     return (
       <EmptyState
+        pup="confused"
         title={missing ? "Project not found" : "Couldn't load this project"}
         description={
           missing
@@ -68,53 +89,68 @@ export function ProjectOverview({ projectId }: { projectId: string }) {
     .flatMap((service) => (service.latestDeployment ? [service.latestDeployment.createdAt] : []))
     .sort()
     .at(-1);
+  const health = healthOf(services);
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-1">
-          <Link
-            href="/projects"
-            className="w-fit text-muted-foreground text-xs hover:text-foreground"
-          >
-            Projects
-          </Link>
-          <div className="flex min-w-0 items-center gap-2">
-            <h1 className="truncate font-heading font-semibold text-xl">{name}</h1>
-            {ROLES[role] ? (
-              <Badge variant="outline" className="font-normal text-muted-foreground">
-                {ROLES[role]}
-              </Badge>
+    <OrbitScreen>
+      <header className="pebble mission-hero grid gap-5 p-5 sm:p-6 md:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="flex min-w-0 items-center gap-4">
+          <ProjectMark name={name} className="mission-planet size-16 text-base" />
+          <div className="flex min-w-0 flex-col gap-1">
+            <Link
+              href="/projects"
+              className="zone-label w-fit font-semibold text-[0.68rem] text-muted-foreground hover:text-foreground"
+            >
+              Projects
+            </Link>
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="zone-display truncate text-3xl sm:text-4xl">{name}</h1>
+              {ROLES[role] ? (
+                <Badge variant="outline" className="font-normal text-muted-foreground">
+                  {ROLES[role]}
+                </Badge>
+              ) : null}
+            </div>
+            {health.live > 0 ? (
+              <LiveDot label={`${health.live} of ${services.length} live`} />
             ) : null}
           </div>
-          <p className="text-muted-foreground text-sm">
-            {plural(services.length, "service")} · {plural(databases.length, "database")}
-            {lastDeploy ? ` · Last deploy ${timeAgo(lastDeploy)}` : ""}
-          </p>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <AskLiftButton />
-          <Button asChild variant="outline">
-            <Link href={`/p/${projectId}/settings`}>
-              <SettingsIcon aria-hidden="true" />
-              Settings
-            </Link>
-          </Button>
-          {canDeploy && services.length > 0 ? (
-            <Button asChild>
-              <Link href={newService}>
-                <PlusIcon aria-hidden="true" />
-                New service
+        <Pup
+          pose={health.pose}
+          className="mission-pup hidden w-24 shrink-0 md:row-span-2 md:inline-block"
+        />
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+          <dl className="flex gap-8">
+            <MissionStat label="Services">{services.length}</MissionStat>
+            <MissionStat label="Databases">{databases.length}</MissionStat>
+            <MissionStat label="Last deploy">{lastDeploy ? timeAgo(lastDeploy) : "—"}</MissionStat>
+          </dl>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <AskLiftButton />
+            <Button asChild variant="outline">
+              <Link href={`/p/${projectId}/settings`}>
+                <SettingsIcon aria-hidden="true" />
+                Settings
               </Link>
             </Button>
-          ) : null}
+            {canDeploy && services.length > 0 ? (
+              <Button asChild>
+                <Link href={newService}>
+                  <PlusIcon aria-hidden="true" />
+                  New service
+                </Link>
+              </Button>
+            ) : null}
+          </div>
         </div>
-      </div>
+      </header>
       {/* The activity sits beside the canvas where there's room for both, and below it elsewhere. */}
       <div className="grid gap-6 min-[1400px]:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="flex min-w-0 flex-col gap-6">
           {services.length === 0 ? (
             <EmptyState
-              icon={<FolderGit2Icon className="size-8" />}
+              pup="sleeping"
+              className="pebble border-solid"
               title={canDeploy ? "Deploy from GitHub" : "No services yet"}
               description={
                 canDeploy
@@ -139,7 +175,7 @@ export function ProjectOverview({ projectId }: { projectId: string }) {
             <DatabasesSection projectId={projectId} databases={databases} canEdit={canDeploy} />
           ) : null}
         </div>
-        <aside className="min-w-0 border-t pt-6 min-[1400px]:sticky min-[1400px]:top-8 min-[1400px]:max-h-[calc(100dvh-4rem)] min-[1400px]:self-start min-[1400px]:overflow-y-auto min-[1400px]:border-t-0 min-[1400px]:border-l min-[1400px]:pt-0 min-[1400px]:pl-6">
+        <aside className="pebble mission-log min-w-0 p-5 min-[1400px]:sticky min-[1400px]:top-8 min-[1400px]:max-h-[calc(100dvh-4rem)] min-[1400px]:self-start min-[1400px]:overflow-y-auto">
           <ActivityFeed project={project.data} />
         </aside>
       </div>
@@ -147,6 +183,6 @@ export function ProjectOverview({ projectId }: { projectId: string }) {
       <Suspense fallback={null}>
         <ServicePanel services={services} canEdit={canDeploy} />
       </Suspense>
-    </div>
+    </OrbitScreen>
   );
 }

@@ -98,8 +98,11 @@ export function ActivityFeed({ project }: { project: ProjectDetail }) {
   return (
     <section aria-labelledby="activity-heading" className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 id="activity-heading" className="font-medium text-muted-foreground text-sm">
-          Activity
+        <h2
+          id="activity-heading"
+          className="zone-label font-semibold text-muted-foreground text-xs"
+        >
+          Mission log
         </h2>
         <span className="flex items-center gap-1.5 text-muted-foreground text-xs">
           <PulseDot />

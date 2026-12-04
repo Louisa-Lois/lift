@@ -59,7 +59,7 @@ export function VariablesTab({
   }
   if (variables.isError) {
     return (
-      <div className="flex items-center justify-between rounded-lg border px-4 py-3 text-sm">
+      <div className="pebble flex items-center justify-between px-4 py-3 text-sm">
         Couldn't load the variables.
         <Button variant="outline" size="sm" onClick={() => void variables.refetch()}>
           Try again
@@ -162,7 +162,7 @@ export function VariablesTab({
             errors={errors}
           />
           {pending > 0 ? (
-            <div className="sticky bottom-0 flex items-center justify-between gap-3 rounded-lg border bg-background px-4 py-2.5">
+            <div className="pebble sticky bottom-0 flex items-center justify-between gap-3 px-4 py-2.5">
               <p className="text-sm">
                 {pending} unsaved {pending === 1 ? "change" : "changes"}
               </p>

@@ -1,6 +1,6 @@
 "use client";
 
-import { RocketIcon } from "lucide-react";
+import { RocketGlyph } from "@/components/brand/rocket-glyph";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -21,14 +21,14 @@ export function StagedBanner({
   return (
     <div
       role="status"
-      className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/40 bg-primary/10 px-4 py-2.5"
+      className="staged-banner sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 px-4 py-2.5"
     >
       <p className="text-sm">
         {count} {count === 1 ? "change" : "changes"} staged. Deploy to apply.
       </p>
       {canDeploy ? (
         <Button size="sm" onClick={onDeploy} disabled={deploying}>
-          <RocketIcon aria-hidden="true" />
+          <RocketGlyph className="h-4 w-auto rotate-45" />
           {deploying ? "Deploying…" : "Deploy"}
         </Button>
       ) : null}

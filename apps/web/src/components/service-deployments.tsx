@@ -1,6 +1,7 @@
 "use client";
 
 import { rollbackTarget, type Service } from "@lift/shared";
+import { Pup } from "@/components/brand/pup";
 import { DeploymentMenu } from "@/components/deployment-actions";
 import { DeploymentRow } from "@/components/deployment-row";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,7 +22,12 @@ export function ServiceDeployments({ service, canEdit }: { service: Service; can
     );
   }
   if ((deployments.data?.data.length ?? 0) === 0) {
-    return <p className="px-4 py-3 text-muted-foreground text-xs">No deployments yet.</p>;
+    return (
+      <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
+        <Pup pose="sleeping" className="w-20" />
+        <p className="text-muted-foreground text-sm">No deployments yet.</p>
+      </div>
+    );
   }
   const list = deployments.data?.data ?? [];
   const buildInProgress = list.some(
@@ -34,6 +40,7 @@ export function ServiceDeployments({ service, canEdit }: { service: Service; can
           key={deployment.id}
           deployment={deployment}
           repo={service.repo}
+          live={deployment.id === service.activeDeploymentId}
           menu={
             <DeploymentMenu
               deployment={deployment}

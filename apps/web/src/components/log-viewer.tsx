@@ -63,7 +63,7 @@ export function LogViewer({
   return (
     <div
       className={cn(
-        "relative flex h-[calc(100dvh-16rem)] min-h-96 flex-col overflow-hidden rounded-lg border bg-card font-mono text-xs leading-5",
+        "log-console relative flex h-[calc(100dvh-16rem)] min-h-96 flex-col overflow-hidden rounded-lg border bg-card font-mono text-xs leading-5",
         className,
       )}
     >

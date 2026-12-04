@@ -36,7 +36,7 @@ export function ServiceSettingsTab({ service, canEdit }: { service: Service; can
   return (
     <div className="flex flex-col gap-4">
       <DomainsSection service={service} canEdit={canEdit} />
-      <div className="flex items-start justify-between gap-6 rounded-lg border p-4">
+      <div className="pebble flex items-start justify-between gap-6 p-4">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="autofix">Autofix</Label>
           <p id="autofix-hint" className="text-muted-foreground text-xs">
