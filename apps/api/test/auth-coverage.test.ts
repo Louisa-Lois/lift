@@ -45,6 +45,7 @@ const SAMPLE_PARAMS: Record<string, string> = {
   tokenId: newId("tok"),
   databaseId: newId("db"),
   domainId: newId("dom"),
+  actionId: newId("act"),
   planId: newId("pln"),
   userId: newId("usr"),
   owner: "lift-demo",

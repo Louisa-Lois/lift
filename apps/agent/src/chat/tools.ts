@@ -1,5 +1,8 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import {
+  type AgentChatProposal,
+  CHAT_APPROVAL_MINUTES,
+  type ChatActionArgs,
   type Deployment,
   type DeploymentDetail,
   DeploymentId,
@@ -11,6 +14,7 @@ import {
   type ProjectEvent,
   type Service,
   ServiceId,
+  ServiceSettings,
 } from "@lift/shared";
 import { z } from "zod";
 import { stripAnsi } from "../autofix/gather";
@@ -396,8 +400,144 @@ export const CHAT_TOOLS = {
   }),
 } as const;
 
-export type ChatToolName = keyof typeof CHAT_TOOLS;
-export const CHAT_TOOL_NAMES = Object.keys(CHAT_TOOLS) as ChatToolName[];
+/** At most this many proposals in one answer: a person approves each one by hand. */
+export const PROPOSALS_PER_ANSWER = 3;
+
+interface ProposalTool<S extends z.ZodType> {
+  description: string;
+  input: S;
+  /** Checks the proposal against the project and words its card; it never changes anything. */
+  propose: (input: z.output<S>, scope: ChatScope) => Promise<AgentChatProposal>;
+}
+
+const proposal = <S extends z.ZodType>(definition: ProposalTool<S>) => definition;
+
+const APPROVAL = `Nothing happens unless an editor approves it, within ${CHAT_APPROVAL_MINUTES} minutes.`;
+
+/** A setting's name on a card, and its value: "none" for a command that isn't set. */
+const SETTING_LABELS = {
+  port: "port",
+  healthcheckPath: "health check path",
+  startCommand: "start command",
+  buildCommand: "build command",
+  rootDir: "root directory",
+  memoryMb: "memory (MB)",
+} as const;
+const shown = (value: unknown) => (value === null || value === undefined ? "none" : String(value));
+
+/**
+ * Ask Lift's write tools (PRD 03's chat writes, "approval in chat"). They only propose: the agent's
+ * credential can't write, so each one checks its request against the project and returns a card
+ * for the person. The API runs it, as the editor who approves it, and only then.
+ */
+export const PROPOSAL_TOOLS = {
+  propose_rollback: proposal({
+    description: `Proposes rolling a service back to an earlier deployment's image (no build; today's settings and variables). ${APPROVAL}`,
+    input: z.object({ deploymentId: DeploymentId }),
+    async propose({ deploymentId }, scope) {
+      const deployment = await deploymentIn(scope, deploymentId);
+      if (!deployment.imageTag) {
+        throw new OutOfScope(
+          "That deployment never built an image, so there's nothing to roll back to.",
+        );
+      }
+      if (deployment.status === "active") {
+        throw new OutOfScope("That deployment is the one running now.");
+      }
+      const message = deployment.commitMessage
+        ? ` (“${deployment.commitMessage.slice(0, 60)}”)`
+        : "";
+      const args: ChatActionArgs = { tool: "rollback", deploymentId };
+      return {
+        args,
+        summary: `Roll ${nameOf(scope, deployment.serviceId)} back to ${short(deployment.commitSha)}${message}`,
+      };
+    },
+  }),
+
+  propose_redeploy: proposal({
+    description: `Proposes deploying a service again from the head of its branch (a new build). ${APPROVAL}`,
+    input: z.object({ serviceId: ServiceId }),
+    async propose({ serviceId }, scope) {
+      const service = serviceIn(scope, serviceId);
+      const args: ChatActionArgs = { tool: "redeploy", serviceId };
+      return { args, summary: `Redeploy ${service.name} from ${service.repo.branch}` };
+    },
+  }),
+
+  propose_restart: proposal({
+    description: `Proposes restarting a service's running container (same image, same settings). ${APPROVAL}`,
+    input: z.object({ serviceId: ServiceId }),
+    async propose({ serviceId }, scope) {
+      const service = serviceIn(scope, serviceId);
+      const args: ChatActionArgs = { tool: "restart", serviceId };
+      return { args, summary: `Restart ${service.name}` };
+    },
+  }),
+
+  propose_settings_change: proposal({
+    description: `Proposes changing a service's port, health check path, start or build command, root directory or memory (128 to 1024 MB), then redeploying it so the change takes effect. Send only the settings to change. ${APPROVAL}`,
+    input: z.object({ serviceId: ServiceId }).extend(
+      ServiceSettings.pick({
+        port: true,
+        healthcheckPath: true,
+        startCommand: true,
+        buildCommand: true,
+        rootDir: true,
+        memoryMb: true,
+      }).partial().shape,
+    ),
+    async propose({ serviceId, ...changes }, scope) {
+      const service = serviceIn(scope, serviceId);
+      const settings: Record<string, unknown> = {};
+      const diff: string[] = [];
+      for (const key of Object.keys(SETTING_LABELS) as (keyof typeof SETTING_LABELS)[]) {
+        if (!(key in changes) || changes[key] === undefined) continue;
+        const next = changes[key];
+        if (next === service[key]) continue;
+        settings[key] = next;
+        diff.push(`${SETTING_LABELS[key]}: ${shown(service[key])} → ${shown(next)}`);
+      }
+      if (diff.length === 0) throw new OutOfScope("Those are already the service's settings.");
+      const names = Object.keys(settings).map(
+        (key) => SETTING_LABELS[key as keyof typeof SETTING_LABELS],
+      );
+      const args = { tool: "update_settings", serviceId, settings } as ChatActionArgs;
+      return {
+        args,
+        summary: `Change ${service.name}'s ${names.join(" and ")}, then redeploy`,
+        diff: diff.join("\n"),
+      };
+    },
+  }),
+
+  propose_database: proposal({
+    description: `Proposes adding a Postgres database to the project; Lift gives every service its DATABASE_URL. Lift offers Postgres only. ${APPROVAL}`,
+    input: z.object({ name: z.string().trim().min(1).max(64).optional() }),
+    async propose({ name }) {
+      const args: ChatActionArgs = {
+        tool: "add_database",
+        type: "postgres",
+        ...(name ? { name } : {}),
+      };
+      return {
+        args,
+        summary: name ? `Add a Postgres database called ${name}` : "Add a Postgres database",
+      };
+    },
+  }),
+} as const;
+
+export type ChatToolName = keyof typeof CHAT_TOOLS | keyof typeof PROPOSAL_TOOLS;
+export const CHAT_TOOL_NAMES = [
+  ...Object.keys(CHAT_TOOLS),
+  ...Object.keys(PROPOSAL_TOOLS),
+] as ChatToolName[];
+
+const isProposalTool = (name: ChatToolName): name is keyof typeof PROPOSAL_TOOLS =>
+  name in PROPOSAL_TOOLS;
+const definitionOf = (name: ChatToolName) =>
+  isProposalTool(name) ? PROPOSAL_TOOLS[name] : CHAT_TOOLS[name as keyof typeof CHAT_TOOLS];
 
 /**
  * The tools as the model sees them, in a fixed order: the list is part of the cached prefix, and
@@ -405,12 +545,12 @@ export const CHAT_TOOL_NAMES = Object.keys(CHAT_TOOLS) as ChatToolName[];
  * they're written (`eager_input_streaming`), so the API doesn't check them: `runTool` does.
  */
 export const CHAT_TOOL_DEFINITIONS: Anthropic.Tool[] = CHAT_TOOL_NAMES.map((name) => {
-  const { $schema: _ignored, ...schema } = z.toJSONSchema(CHAT_TOOLS[name].input, {
+  const { $schema: _ignored, ...schema } = z.toJSONSchema(definitionOf(name).input, {
     io: "input",
   }) as Record<string, unknown>;
   return {
     name,
-    description: CHAT_TOOLS[name].description,
+    description: definitionOf(name).description,
     input_schema: { ...schema, type: "object" } as Anthropic.Tool.InputSchema,
     eager_input_streaming: true,
   };
@@ -418,14 +558,15 @@ export const CHAT_TOOL_DEFINITIONS: Anthropic.Tool[] = CHAT_TOOL_NAMES.map((name
 
 /** A tool the model named: exactly, or by a different letter case when that's unambiguous. */
 export function resolveToolName(name: string): ChatToolName | null {
-  if (name in CHAT_TOOLS) return name as ChatToolName;
+  if ((CHAT_TOOL_NAMES as string[]).includes(name)) return name as ChatToolName;
   const matches = CHAT_TOOL_NAMES.filter((known) => known.toLowerCase() === name.toLowerCase());
   return matches.length === 1 ? (matches[0] ?? null) : null;
 }
 
 export type ToolOutcome =
-  | { ok: true; summary: string; content: string }
-  | { ok: false; summary: string | null; content: string };
+  | { ok: true; summary: string; content: string; proposal?: undefined }
+  | { ok: true; summary: null; content: string; proposal: AgentChatProposal }
+  | { ok: false; summary: string | null; content: string; proposal?: undefined };
 
 /**
  * Runs one tool call: checks the name and the input, then the scope, then reads. A failure is an
@@ -444,7 +585,8 @@ export async function runTool(
       content: `There's no tool called ${call.name}. The tools are: ${CHAT_TOOL_NAMES.join(", ")}.`,
     };
   }
-  const definition = CHAT_TOOLS[name] as ChatTool<z.ZodType>;
+  if (isProposalTool(name)) return proposeWith(name, call.input, scope);
+  const definition = CHAT_TOOLS[name as keyof typeof CHAT_TOOLS] as ChatTool<z.ZodType>;
   const parsed = definition.input.safeParse(call.input ?? {});
   if (!parsed.success) {
     const problems = parsed.error.issues.map(
@@ -468,6 +610,45 @@ export async function runTool(
       return {
         ok: false,
         summary: after(),
+        content: `Lift's API answered ${error.status}: ${redact(error.detail)}`,
+      };
+    }
+    throw error;
+  }
+}
+
+/** A proposal tool's call: a card for the person, and words for the model. Nothing is written. */
+async function proposeWith(
+  name: keyof typeof PROPOSAL_TOOLS,
+  input: unknown,
+  scope: ChatScope,
+): Promise<ToolOutcome> {
+  const definition = PROPOSAL_TOOLS[name] as ProposalTool<z.ZodType>;
+  const parsed = definition.input.safeParse(input ?? {});
+  if (!parsed.success) {
+    const problems = parsed.error.issues.map(
+      (issue) => `${issue.path.join(".") || "input"}: ${issue.message}`,
+    );
+    return {
+      ok: false,
+      summary: null,
+      content: `The input for ${name} isn't valid: ${problems.join("; ")}.`,
+    };
+  }
+  try {
+    const proposed = await definition.propose(parsed.data, scope);
+    return {
+      ok: true,
+      summary: null,
+      proposal: proposed,
+      content: `Shown to the person as an approval card: "${proposed.summary}". Nothing has changed yet: it runs only if an editor approves it within ${CHAT_APPROVAL_MINUTES} minutes. Tell them what it will do and that it's waiting for their approval; don't say it's done.`,
+    };
+  } catch (error) {
+    if (error instanceof OutOfScope) return { ok: false, summary: null, content: error.message };
+    if (error instanceof LiftApiError) {
+      return {
+        ok: false,
+        summary: null,
         content: `Lift's API answered ${error.status}: ${redact(error.detail)}`,
       };
     }

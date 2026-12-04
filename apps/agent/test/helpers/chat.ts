@@ -38,7 +38,7 @@ const notFound = (detail: string) =>
 export function fakeApi(
   options: { buildLog?: LogEntry[]; runtimeLog?: LogEntry[]; file?: string } = {},
 ) {
-  const calls: { path: string; actAs: string | null }[] = [];
+  const calls: { path: string; actAs: string | null; method: string }[] = [];
   const serviceName = (id: string | undefined) =>
     id === WEB.id ? "web" : id === API_SERVICE.id ? "api" : null;
   const fetch: typeof globalThis.fetch = async (input, init) => {
@@ -47,6 +47,7 @@ export function fakeApi(
     calls.push({
       path: `${path}${url.search}`,
       actAs: new Headers(init?.headers).get(ACT_AS_HEADER),
+      method: init?.method ?? "GET",
     });
     const parts = path.split("/").filter(Boolean);
     const [resource, id, sub] = parts;

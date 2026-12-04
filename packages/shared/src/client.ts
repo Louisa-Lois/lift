@@ -11,6 +11,7 @@ import {
 import {
   AgentConversation,
   CHAT_STREAM_EVENTS,
+  ChatAction,
   type ChatStreamEvent,
   type SendAgentMessageBody,
 } from "./schemas/agent";
@@ -222,6 +223,9 @@ export function createLiftClient(options: LiftClientOptions) {
       } else if (message.event === "tool_call") {
         const data = check(CHAT_STREAM_EVENTS.tool_call, message.data, "POST", path);
         yield { event: "tool_call", data };
+      } else if (message.event === "approval_required") {
+        const data = check(CHAT_STREAM_EVENTS.approval_required, message.data, "POST", path);
+        yield { event: "approval_required", data };
       } else if (message.event === "done") {
         yield { event: "done", data: check(CHAT_STREAM_EVENTS.done, message.data, "POST", path) };
         return;
@@ -525,6 +529,12 @@ export function createLiftClient(options: LiftClientOptions) {
        * text, the look-ups it makes, and `done` with the saved conversation's ID.
        */
       send: askLift,
+      /** `POST /agent/actions/:id/approve`: runs a proposal as you (editors); the card's new state. */
+      approve: (actionId: string) =>
+        call("POST", `/agent/actions/${segment(actionId)}/approve`, ChatAction),
+      /** `POST /agent/actions/:id/reject`: declines a proposal; nothing runs. */
+      reject: (actionId: string) =>
+        call("POST", `/agent/actions/${segment(actionId)}/reject`, ChatAction),
     },
 
     /** BE-22: a service's addresses, Lift's generated one and custom domains. */
