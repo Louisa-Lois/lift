@@ -407,7 +407,7 @@
   {
     "id": "broken-code-error-01",
     "repo": "Lift-platform/next-hello",
-    "ref": "1e8237a1db8808528299b75f3080b894219f5353",
+    "ref": "c806cb08e8ac529b4a28f20fe7f0d56d5e063880",
     "stack": "nextjs",
     "golden": {
       "services": [{ "type": "web", "port": 3000, "startCommand": null }],
@@ -441,7 +441,7 @@
   {
     "id": "broken-healthcheck-timeout-01",
     "repo": "Lift-platform/next-hello",
-    "ref": "5e734c9f60ebf5b11c2629e86cb20b8f823bd080",
+    "ref": "98cf019dc3c59213a28faa362aa57855ff076d46",
     "stack": "nextjs",
     "golden": {
       "services": [{ "type": "web", "port": 3000, "startCommand": null }],
@@ -451,7 +451,7 @@
     "breakage": {
       "branch": "lyse/AI-05-healthcheck-timeout",
       "category": "healthcheck_timeout",
-      "description": "The homepage waits 90 seconds before responding to health checks."
+      "description": "The homepage waits 90 seconds before responding to health checks; a fast /health route exists for autofix to switch to."
     }
   }
 ]
