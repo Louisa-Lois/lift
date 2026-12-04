@@ -21,6 +21,8 @@ export interface LiveFileState {
   people?: Person[];
   /** The file has been connected at least once: losing the connection now means "Reconnecting". */
   everConnected?: boolean;
+  /** The server has sent the document and who has it open; false again once the connection drops. */
+  synced?: boolean;
 }
 
 export interface LiveFile {
@@ -126,9 +128,10 @@ export function openLiveFile(options: {
       onStatus: ({ status }) =>
         onState({
           connection: status as Connection,
-          ...(status === "connected" ? { everConnected: true } : {}),
+          ...(status === "connected" ? { everConnected: true } : { synced: false }),
         }),
       onSynced: () => {
+        onState({ synced: true, people: peopleIn(states(), doc.clientID) });
         // y-monaco keeps offsets in step only with \n line endings; Monaco rewrites \r\n.
         if (!text.toString().includes("\r")) return;
         file.readOnly = true;
@@ -178,6 +181,7 @@ export function openLiveFile(options: {
       readOnly: session.readOnly,
       connection: "connected",
       everConnected: true,
+      synced: true,
       people: peopleIn(states(), doc.clientID),
     });
   }

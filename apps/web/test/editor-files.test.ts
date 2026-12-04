@@ -7,6 +7,7 @@ import {
   fileProblem,
   othersIn,
   peopleIn,
+  presenceChanges,
   presenceVar,
   type TreeNode,
 } from "@/lib/editor-files";
@@ -97,5 +98,36 @@ describe("presence colours", () => {
   it("marks someone who typed in the last moments as typing", () => {
     const people = peopleIn([{ clientId: 7, user: kwame, typingAt: Date.now() }], 3);
     expect(people[0]?.typing).toBe(true);
+  });
+});
+
+describe("presenceChanges", () => {
+  const me = { user: { id: "usr_me", name: "Ama" }, self: true };
+  const kofi = { user: { id: "usr_kofi", name: "Kofi" }, self: false };
+  const efua = { user: { id: "usr_efua", name: "Efua" }, self: false };
+  const file = (people: unknown[], synced = true) => ({ synced, people }) as never;
+
+  it("announces nobody who was already in a file when you opened it", () => {
+    // Connected, but the server hasn't said who's there yet: no baseline.
+    let step = presenceChanges(new Map(), { "server.js": file([me], false) });
+    expect(step.messages).toEqual([]);
+    // Synced: Kofi was already there. That's the baseline, not an arrival.
+    step = presenceChanges(step.known, { "server.js": file([me, kofi]) });
+    expect(step.messages).toEqual([]);
+    // Efua opens it after you: that's news. Kofi closes it: so is that.
+    step = presenceChanges(step.known, { "server.js": file([me, efua]) });
+    expect(step.messages).toEqual(["Efua opened server.js", "Kofi left server.js"]);
+  });
+
+  it("starts again after the connection drops", () => {
+    let step = presenceChanges(new Map(), { "src/db.js": file([me]) });
+    step = presenceChanges(step.known, { "src/db.js": file([me], false) });
+    step = presenceChanges(step.known, { "src/db.js": file([me, kofi]) });
+    expect(step.messages).toEqual([]);
+  });
+
+  it("says nothing when you close a tab", () => {
+    const step = presenceChanges(new Map(), { "server.js": file([me, kofi]) });
+    expect(presenceChanges(step.known, {}).messages).toEqual([]);
   });
 });

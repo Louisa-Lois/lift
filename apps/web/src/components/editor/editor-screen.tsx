@@ -31,7 +31,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
-import { buildFileTree, fileName, fileProblem, type Person } from "@/lib/editor-files";
+import {
+  buildFileTree,
+  fileName,
+  fileProblem,
+  type KnownPresence,
+  type Person,
+  presenceChanges,
+} from "@/lib/editor-files";
 import { useDeployments } from "@/lib/hooks/use-deployments";
 import { useEditorChanges, useEditorTree } from "@/lib/hooks/use-editor";
 import { useMe } from "@/lib/hooks/use-me";
@@ -256,31 +263,13 @@ export function EditorScreen({ projectId, serviceId }: { projectId: string; serv
     return [...byId.values()].sort((a, b) => Number(b.self) - Number(a.self));
   }, [states]);
 
-  // "Kofi opened server.js" / "Kofi left server.js": only for files that stay open and connected,
-  // so opening or closing a tab of your own never announces anyone.
-  const known = useRef<Map<string, Map<string, string>>>(new Map());
+  // "Kofi opened server.js" / "Kofi left server.js": only for files that stay open and synced,
+  // so opening a file someone already has, or closing a tab of your own, announces nobody.
+  const known = useRef<KnownPresence>(new Map());
   useEffect(() => {
-    const now = new Map<string, Map<string, string>>();
-    for (const [path, state] of Object.entries(states)) {
-      if (state.connection !== "connected" || !state.people) continue;
-      now.set(
-        path,
-        new Map(state.people.filter((p) => !p.self).map((p) => [p.user.id, p.user.name])),
-      );
-    }
-    const before = known.current;
-    known.current = now;
-    for (const [path, people] of now) {
-      const had = before.get(path);
-      if (!had) continue;
-      const file = fileName(path);
-      for (const [id, name] of people) {
-        if (!had.has(id)) toast(`${name} opened ${file}`, { duration: 2500 });
-      }
-      for (const [id, name] of had) {
-        if (!people.has(id)) toast(`${name} left ${file}`, { duration: 2500 });
-      }
-    }
+    const { known: next, messages } = presenceChanges(known.current, states);
+    known.current = next;
+    for (const message of messages) toast(message, { duration: 2500 });
   }, [states]);
   // Stop following someone who left.
   useEffect(() => {

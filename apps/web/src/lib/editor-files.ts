@@ -132,3 +132,33 @@ export function cursorCss(others: { clientId: number; user: PresenceUser }[]): s
     )
     .join("\n");
 }
+
+/** Who has each open file, by user id, as of the last time the server said so. */
+export type KnownPresence = Map<string, Map<string, string>>;
+
+/**
+ * "Kofi opened server.js" / "Kofi left server.js", from one presence snapshot to the next. A file
+ * counts only once it has synced: the server says who's already there only after it lets you in,
+ * so the first synced snapshot is the baseline, and announces nobody. Losing the connection or
+ * closing the tab drops the file, so the next sync is a new baseline.
+ */
+export function presenceChanges(
+  known: KnownPresence,
+  files: Record<string, { synced?: boolean; people?: Person[] }>,
+): { known: KnownPresence; messages: string[] } {
+  const next: KnownPresence = new Map();
+  const messages: string[] = [];
+  for (const [path, state] of Object.entries(files)) {
+    if (!state.synced || !state.people) continue;
+    const people = new Map(
+      state.people.filter((p) => !p.self).map((p) => [p.user.id, p.user.name]),
+    );
+    next.set(path, people);
+    const had = known.get(path);
+    if (!had) continue;
+    const name = fileName(path);
+    for (const [id, who] of people) if (!had.has(id)) messages.push(`${who} opened ${name}`);
+    for (const [id, who] of had) if (!people.has(id)) messages.push(`${who} left ${name}`);
+  }
+  return { known: next, messages };
+}
