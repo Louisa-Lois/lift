@@ -26,6 +26,15 @@ describe("Orbit's pieces", () => {
     expect(step("Deploying").dataset.state).toBe("next");
   });
 
+  it("marks steps a rollback never went through as skipped, not done", () => {
+    render(<LaunchSteps status="active" reached={["deploying", "active"]} />);
+    expect(step("Queued").dataset.state).toBe("skipped");
+    expect(step("Building").dataset.state).toBe("skipped");
+    expect(step("Building").textContent).toContain("(skipped)");
+    expect(step("Deploying").dataset.state).toBe("done");
+    expect(step("Live").dataset.state).toBe("done");
+  });
+
   it("shows every step done once it's live", () => {
     render(<LaunchSteps status="active" />);
     for (const name of ["Queued", "Building", "Deploying", "Live"]) {

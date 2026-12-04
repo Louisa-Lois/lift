@@ -26,14 +26,14 @@ describe("the Atmosphere's pieces", () => {
     expect(current.textContent).toContain("You review");
   });
 
-  it("shows what Lift checks while it thinks, without claiming any is done", () => {
+  it("lists what Lift looks at while it thinks, still, never as if it were progress", () => {
     render(
-      <ThinkingPup title="Lift is reading next-hello" checks={["Reading package.json", "Ports"]} />,
+      <ThinkingPup title="Lift is reading next-hello" checks={["package.json", "The README"]} />,
     );
     expect(screen.getByRole("status").textContent).toContain("Lift is reading next-hello");
-    const checks = screen.getByRole("list", { name: "What Lift checks" });
+    const checks = screen.getByRole("list", { name: "Lift looks at:" });
     expect(checks.querySelectorAll("li")).toHaveLength(2);
-    expect(checks.querySelectorAll("[data-current]")).toHaveLength(1);
+    expect(checks.querySelectorAll("[data-current]")).toHaveLength(0);
   });
 
   it("names the AI mark only when asked, and badges what Lift made", () => {

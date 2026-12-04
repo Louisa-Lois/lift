@@ -11,6 +11,10 @@ import { type LiveFile, type LiveFileState, openLiveFile } from "./live-file";
 import { monaco } from "./monaco";
 import { applyLiftTheme } from "./monaco-themes";
 
+const prefersLessMotion = () =>
+  typeof window !== "undefined" &&
+  (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
+
 /** What the status bar shows about the cursor and the file. */
 export interface CursorInfo {
   line: number;
@@ -289,9 +293,10 @@ export default function MonacoPane({
       padding: { top: 16, bottom: 16 },
       scrollBeyondLastLine: false,
       renderWhitespace: "selection",
-      smoothScrolling: true,
+      // Smooth scrolling and a gliding caret only for people who haven't asked for less motion.
+      smoothScrolling: !prefersLessMotion(),
       cursorBlinking: "smooth",
-      cursorSmoothCaretAnimation: "on",
+      cursorSmoothCaretAnimation: prefersLessMotion() ? "off" : "on",
       bracketPairColorization: { enabled: true },
       guides: { bracketPairs: "active", indentation: true },
       renderLineHighlight: "all",

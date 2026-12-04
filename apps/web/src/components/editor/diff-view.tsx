@@ -31,7 +31,6 @@ export default function DiffView({ path, original, modified, onChange }: DiffVie
     const left = monaco.editor.createModel(original, undefined, uri("original"));
     const right = monaco.editor.createModel(modified, undefined, uri("modified"));
     const diff = monaco.editor.createDiffEditor(host.current, {
-      theme: "vs-dark",
       automaticLayout: true,
       originalEditable: false,
       readOnly: false,

@@ -60,6 +60,15 @@ export function ProjectCanvas({
         .join(","),
     [services],
   );
+  // The services that are up: only their links carry a moving satellite.
+  const running = useMemo(
+    () =>
+      services
+        .filter((service) => service.activeDeploymentId !== null)
+        .map((service) => service.id)
+        .join(","),
+    [services],
+  );
   const usedBy = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const link of connections) counts[link.databaseId] = (counts[link.databaseId] ?? 0) + 1;
@@ -70,7 +79,7 @@ export function ProjectCanvas({
 
   return (
     <div className="star-map relative p-4 sm:p-6">
-      <CanvasLines connections={connections} live={live} />
+      <CanvasLines connections={connections} live={live} running={running} />
       <div className="relative grid grid-cols-[minmax(0,1fr)] gap-8 md:grid-cols-[minmax(0,1fr)_minmax(15rem,19rem)] md:gap-x-16">
         <section aria-labelledby="services-heading" className="flex flex-col gap-3">
           <h2

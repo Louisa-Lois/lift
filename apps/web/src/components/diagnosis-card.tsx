@@ -169,7 +169,7 @@ export function DiagnosisCard({
 }
 
 const STATE: Record<Diagnosis["status"], { label: string; pose: PupPose }> = {
-  fixed: { label: "Lift fixed it and redeployed", pose: "building" },
+  fixed: { label: "Lift made a change and redeployed", pose: "building" },
   proposed: { label: "Lift has suggestions", pose: "thinking" },
   needs_human: { label: "Needs you", pose: "confused" },
 };

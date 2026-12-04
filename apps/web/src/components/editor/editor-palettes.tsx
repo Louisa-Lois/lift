@@ -14,8 +14,8 @@ import { cn } from "@/lib/utils";
 import { FileTypeIcon } from "./file-tree";
 
 /** ⌘ on a Mac, Ctrl elsewhere. */
-export const MOD =
-  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
+const MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+export const MOD = MAC ? "⌘" : "Ctrl+";
 
 /** Every letter of the query, in order, somewhere in the text: the usual "fuzzy" match. */
 function score(text: string, query: string): number | null {
@@ -242,7 +242,8 @@ const SHORTCUTS: [string, string][] = [
   [`⇧${MOD}P`, "All commands"],
   [`${MOD}I`, "Edit with AI (on the selection)"],
   [`${MOD}F`, "Find in the file"],
-  [`${MOD}H`, "Find and replace"],
+  // Monaco's own keys: ⌥⌘F on a Mac (⌘H hides the browser there), Ctrl+H elsewhere.
+  [MAC ? "⌥⌘F" : "Ctrl+H", "Find and replace"],
   [`${MOD}/`, "Comment or uncomment the line"],
   [`${MOD}Z`, "Undo"],
   [`⇧${MOD}Z`, "Redo"],

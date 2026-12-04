@@ -17,6 +17,9 @@
     display: block;
     transform-origin: 50% 96%;
   }
+  .pup-body > picture {
+    display: block;
+  }
   .pup-base {
     position: relative;
     z-index: 1;
@@ -458,5 +461,13 @@
   50% {
     opacity: 1;
     scale: 1.1;
+  }
+}
+
+/* Reduced motion: the base shows the whole drawing (<picture>), so the layers aren't drawn, and
+   being lazy and not displayed, the browser never fetches them. */
+@media (prefers-reduced-motion: reduce) {
+  .pup-layer {
+    display: none;
   }
 }

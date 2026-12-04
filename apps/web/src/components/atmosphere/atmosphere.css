@@ -105,7 +105,7 @@
 .atmo-screen > .sky {
   position: absolute;
 }
-.atmo-screen > :not(.sky) {
+.atmo-screen > :not(.sky, .launch-bar) {
   position: relative;
   z-index: 1;
 }
@@ -207,10 +207,9 @@
     background-color 0.4s ease,
     color 0.4s ease;
 }
-.checks > li[data-current] {
-  background: color-mix(in oklab, var(--card) 85%, transparent);
+.checks > li {
+  background: color-mix(in oklab, var(--card) 70%, transparent);
   color: var(--foreground);
-  box-shadow: 0 6px 20px -12px var(--overlay, var(--lift-deep-space));
 }
 
 .journey {

@@ -182,11 +182,16 @@ export function PlanReview({ planId }: { planId: string }) {
 }
 
 /** "Changed by you", with a way back to Lift's suggestion. */
-function Changed({ onReset }: { onReset: () => void }) {
+function Changed({ label, onReset }: { label: string; onReset: () => void }) {
   return (
     <span className="flex items-center gap-1.5">
       <span className="changed-chip">Changed by you</span>
-      <button type="button" className="reset-link" onClick={onReset}>
+      <button
+        type="button"
+        className="reset-link"
+        aria-label={`Reset ${label} to Lift's suggestion`}
+        onClick={onReset}
+      >
         <RotateCcwIcon aria-hidden="true" className="size-3" />
         Reset to Lift's suggestion
       </button>
@@ -199,6 +204,9 @@ function PlanForm({ plan }: { plan: OnboardingPlan }) {
   const projectId = useSearchParams().get("project");
   const projects = useProjects();
   const target = projects.data?.data.find((project) => project.id === projectId);
+  // Applying a plan to a project that already has Postgres connects that one (plans.ts), so the
+  // review says so rather than promising a second database.
+  const existingPostgres = target?.databases.find((database) => database.type === "postgres");
   const planned = plan.services[0];
   const [projectName, setProjectName] = useState(plan.repo.name.slice(0, 64));
   const [service, setService] = useState<ServiceFields | null>(planned ? fieldsOf(planned) : null);
@@ -233,6 +241,8 @@ function PlanForm({ plan }: { plan: OnboardingPlan }) {
   const yours = plan.variables.filter((variable) => filledBy(variable, databaseOn) !== "lift");
   const liftFills = plan.variables.filter((variable) => filledBy(variable, databaseOn) === "lift");
   const requiredYours = yours.filter((variable) => variable.required);
+  // What a pasted .env may fill: the values you provide, never Lift's defaults.
+  const pasteable = yours.filter((variable) => filledBy(variable, databaseOn) === "user");
   const requiredDone = requiredYours.length - missing.length;
   const serviceReady =
     service.name.trim() !== "" &&
@@ -270,6 +280,8 @@ function PlanForm({ plan }: { plan: OnboardingPlan }) {
     setValues((current) => {
       const next = { ...current };
       for (const variable of yours) {
+        // Only what you provide: a local .env's NODE_ENV=development mustn't replace Lift's default.
+        if (filledBy(variable, databaseOn) === "default") continue;
         const value = parsed[variable.key];
         if (value !== undefined) next[variable.key] = value;
       }
@@ -297,7 +309,9 @@ function PlanForm({ plan }: { plan: OnboardingPlan }) {
             {...fieldAria(id, error, Boolean(options.hint))}
           />
         </FormField>
-        {changed ? <Changed onReset={() => setField(field, suggested[field])} /> : null}
+        {changed ? (
+          <Changed label={label} onReset={() => setField(field, suggested[field])} />
+        ) : null}
       </div>
     );
   };
@@ -307,7 +321,11 @@ function PlanForm({ plan }: { plan: OnboardingPlan }) {
     `the service ${service.name.trim() || planned.name}`,
     ...plan.databases
       .filter((_, index) => databasesOn[index])
-      .map((database) => `${DB_NAMES[database.type]} ${database.name}`),
+      .map((database) =>
+        database.type === "postgres" && existingPostgres
+          ? `a link to the project's Postgres ${existingPostgres.name}`
+          : `${DB_NAMES[database.type]} ${database.name}`,
+      ),
     plan.variables.length > 0 ? plural(plan.variables.length, "variable") : null,
   ].filter((item): item is string => item !== null);
 
@@ -366,6 +384,9 @@ function PlanForm({ plan }: { plan: OnboardingPlan }) {
         port={service.port}
         databases={plan.databases.map((database, index) => ({
           ...database,
+          ...(database.type === "postgres" && existingPostgres
+            ? { name: existingPostgres.name, existing: true }
+            : {}),
           on: databasesOn[index] ?? false,
         }))}
         variables={plan.variables.length}
@@ -411,7 +432,9 @@ function PlanForm({ plan }: { plan: OnboardingPlan }) {
                 </h2>
               </div>
               <p className="text-muted-foreground text-sm">
-                Lift sets DATABASE_URL on the service once it's ready.
+                {existingPostgres
+                  ? `The project already has Postgres ${existingPostgres.name}, so Lift connects the service to it instead of making another, and sets DATABASE_URL.`
+                  : "Lift sets DATABASE_URL on the service once it's ready."}
               </p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -464,7 +487,9 @@ function PlanForm({ plan }: { plan: OnboardingPlan }) {
                 Values you type go straight into the service's encrypted variables.
               </p>
             </div>
-            {yours.length > 0 ? <PasteDotenv onPaste={pasteDotenv} /> : null}
+            {pasteable.length > 0 ? (
+              <PasteDotenv keys={pasteable.map((variable) => variable.key)} onPaste={pasteDotenv} />
+            ) : null}
           </div>
           {requiredYours.length > 0 ? (
             <div className="flex flex-col gap-1.5">
@@ -600,7 +625,7 @@ function CreatesDiagram({
   branch: string;
   service: string;
   port: string;
-  databases: { name: string; type: "postgres" | "redis"; on: boolean }[];
+  databases: { name: string; type: "postgres" | "redis"; on: boolean; existing?: boolean }[];
   variables: number;
 }) {
   return (
@@ -631,7 +656,11 @@ function CreatesDiagram({
               <span className="truncate font-medium text-sm">{database.name}</span>
               <span className="text-muted-foreground text-xs">
                 {DB_NAMES[database.type]}
-                {database.on ? "" : " · not adding"}
+                {database.on
+                  ? database.existing
+                    ? " · already in the project"
+                    : ""
+                  : " · not adding"}
               </span>
             </span>
           </div>
@@ -642,11 +671,19 @@ function CreatesDiagram({
 }
 
 /** Pastes a .env: fills the values you provide that it names, and nothing else. */
-function PasteDotenv({ onPaste }: { onPaste: (values: Record<string, string>) => void }) {
+function PasteDotenv({
+  keys,
+  onPaste,
+}: {
+  /** The variables the paste may fill: the plan's values you provide. */
+  keys: string[];
+  onPaste: (values: Record<string, string>) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const parsed = parseDotenv(text);
-  const count = Object.keys(parsed.values).length;
+  // Count only what it will fill: a .env's other keys are ignored.
+  const count = keys.filter((key) => parsed.values[key] !== undefined).length;
   return (
     <Dialog
       open={open}
@@ -684,7 +721,11 @@ function PasteDotenv({ onPaste }: { onPaste: (values: Record<string, string>) =>
         />
         <DialogFooter>
           <span className="mr-auto text-muted-foreground text-xs">
-            {count > 0 ? `${plural(count, "value")} found` : "Paste KEY=value lines"}
+            {count > 0
+              ? `${plural(count, "value")} to fill in`
+              : text.trim()
+                ? "None of these are values this plan asks for"
+                : "Paste KEY=value lines"}
           </span>
           <Button
             disabled={count === 0}

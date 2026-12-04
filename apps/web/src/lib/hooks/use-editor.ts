@@ -27,8 +27,13 @@ export function useCommitChanges(serviceId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: { message: string; paths?: string[] }) => api.editor.commit(serviceId, body),
+    // The tree's commit is the gutter's base, the branch chip and the status bar: after a commit,
+    // all three move to the new one, along with the changes list.
     onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: queryKeys.editorChanges(serviceId) }),
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.editorChanges(serviceId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.editorTree(serviceId) }),
+      ]),
   });
 }
 

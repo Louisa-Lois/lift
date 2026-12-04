@@ -99,7 +99,7 @@ describe("Continue with AI", () => {
     await pickRepo();
     fireEvent.click(continueWithAi());
     expect(await screen.findByText(/Lift is reading next-hello/)).toBeTruthy();
-    expect(screen.getByRole("list", { name: "What Lift checks" })).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Lift looks at:" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(await screen.findByRole("button", { name: "Continue with AI" })).toBeTruthy();
     finish(fixtures.onboardingPlan);

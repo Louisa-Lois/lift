@@ -107,10 +107,7 @@ export const PUP_RIG: Record<PupPose, PupRig> = {
     motion: "idle",
     wag: "slow",
     tail: { box: [3.913, 71.971, 11.957, 21.14], origin: [76.0, 56.9] },
-    fx: [
-      { kind: "float", box: [60.87, 28.029, 0.217, 0.238] },
-      { kind: "flicker", box: [80.217, 52.969, 11.739, 9.739] },
-    ],
+    fx: [{ kind: "flicker", box: [80.217, 52.969, 11.739, 9.739] }],
     lids: [],
   },
   running: {
@@ -170,7 +167,6 @@ export const PUP_RIG: Record<PupPose, PupRig> = {
     fx: [
       { kind: "float", box: [69.106, 1.296, 29.675, 25.054] },
       { kind: "pulse", box: [75.0, 28.294, 6.504, 6.479] },
-      { kind: "pulse", box: [68.496, 37.797, 0.203, 0.864] },
     ],
     lids: [{ box: [37.398, 40.173, 7.114, 9.287] }],
   },

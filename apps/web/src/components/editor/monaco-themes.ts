@@ -6,26 +6,51 @@ import type { monaco } from "./monaco";
  * token colour is at least 4.5:1 on its background: Morning on Linen Beige, Sunset on Aubergine.
  */
 
-/** Resolves a CSS colour (a variable, a color-mix) inside `host` to #rrggbb or #rrggbbaa. */
+let paint: CanvasRenderingContext2D | null | undefined;
+
+/** sRGB 0–255 and alpha 0–1 for any colour the browser understands, oklab() included. */
+function srgbOf(computed: string): [number, number, number, number] {
+  // A 1×1 canvas converts whatever colour space the browser reports into sRGB pixels.
+  if (paint === undefined) {
+    paint = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  }
+  if (paint) {
+    paint.clearRect(0, 0, 1, 1);
+    paint.fillStyle = computed;
+    paint.fillRect(0, 0, 1, 1);
+    const [r = 0, g = 0, b = 0, a = 255] = paint.getImageData(0, 0, 1, 1).data;
+    return [r, g, b, a / 255];
+  }
+  // No canvas (tests): read rgb()/rgba() numbers directly.
+  const [r = 0, g = 0, b = 0, a = 1] = computed.match(/[\d.]+/g)?.map(Number) ?? [];
+  return [r, g, b, a];
+}
+
+/**
+ * Resolves a CSS colour inside `host`, or mix()'s "colour / percent", to #rrggbb or #rrggbbaa.
+ * Chromium reports color-mix() as oklab(), so the opacity is applied here instead, and the colour
+ * goes through srgbOf (reading oklab's numbers as RGB made every mixed colour nearly black).
+ */
 function hexOf(host: HTMLElement, css: string): string {
+  const [colour = css, percent] = css.split(" / ");
   const probe = document.createElement("span");
-  probe.style.color = css;
+  probe.style.color = colour;
   probe.style.display = "none";
   host.append(probe);
-  const rgb = getComputedStyle(probe).color;
+  const computed = getComputedStyle(probe).color;
   probe.remove();
-  const parts = rgb.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0];
-  const [r = 0, g = 0, b = 0, a = 1] = parts;
+  const [r, g, b, a] = srgbOf(computed);
+  const alpha = percent === undefined ? a : (a * Number(percent)) / 100;
   const hex = (n: number) =>
     Math.round(Math.max(0, Math.min(255, n)))
       .toString(16)
       .padStart(2, "0");
-  return `#${hex(r)}${hex(g)}${hex(b)}${a < 1 ? hex(a * 255) : ""}`;
+  return `#${hex(r)}${hex(g)}${hex(b)}${alpha < 1 ? hex(alpha * 255) : ""}`;
 }
 
 const kit = (name: string) => `var(--lift-${name})`;
-const mix = (colour: string, percent: number) =>
-  `color-mix(in oklab, ${colour} ${percent}%, transparent)`;
+/** A colour at `percent` opacity, for hexOf. */
+const mix = (colour: string, percent: number) => `${colour} / ${percent}`;
 
 /** Token colours per mode, by Monarch token type. */
 const TOKENS = {

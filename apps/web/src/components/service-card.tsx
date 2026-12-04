@@ -99,7 +99,7 @@ export function ServiceCard({
           )}
           <span className="text-muted-foreground">
             {latest?.status === "active"
-              ? `Live for ${timeAgo(latest.createdAt, now).replace(/ ago$/, "")}`
+              ? `Live · deployed ${timeAgo(latest.createdAt, now)}`
               : latest
                 ? `Last deploy ${timeAgo(latest.createdAt, now)}`
                 : "Never deployed"}

@@ -7,6 +7,8 @@ interface Line {
   key: string;
   d: string;
   live: boolean;
+  /** The service is up, so the link is in use. */
+  up: boolean;
 }
 
 /** One curve from a service's card to a database's: side by side, edge to edge; stacked, bottom to top. */
@@ -32,10 +34,13 @@ function curve(from: DOMRect, to: DOMRect, box: DOMRect): string {
 export function CanvasLines({
   connections,
   live,
+  running = "",
 }: {
   connections: ProjectConnection[];
   /** The services with a deployment under way, as a stable string of IDs. */
   live: string;
+  /** The services that are up, as a stable string of IDs: their links carry a satellite. */
+  running?: string;
 }) {
   const svg = useRef<SVGSVGElement>(null);
   const [lines, setLines] = useState<Line[]>([]);
@@ -48,6 +53,7 @@ export function CanvasLines({
     if (!root) return;
     setStill(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
     const moving = new Set(live.split(",").filter(Boolean));
+    const up = new Set(running.split(",").filter(Boolean));
     const measure = () => {
       const box = root.getBoundingClientRect();
       const rect = (id: string) =>
@@ -61,6 +67,7 @@ export function CanvasLines({
             key: `${link.serviceId}:${link.databaseId}`,
             d: curve(from, to, box),
             live: moving.has(link.serviceId),
+            up: up.has(link.serviceId),
           },
         ];
       });
@@ -72,7 +79,7 @@ export function CanvasLines({
     observer.observe(root);
     for (const node of root.querySelectorAll("[data-canvas-node]")) observer.observe(node);
     return () => observer.disconnect();
-  }, [connections, live]);
+  }, [connections, live, running]);
 
   return (
     <svg
@@ -103,7 +110,7 @@ export function CanvasLines({
             ) : null}
           </path>
           {/* A small satellite travelling the path: the connection is in use */}
-          {still ? null : (
+          {still || !(line.up || line.live) ? null : (
             <circle r={line.live ? 4 : 3} className="orbit-sat">
               <animateMotion
                 dur={line.live ? "2.4s" : "6s"}

@@ -163,7 +163,7 @@ export function EditorScreen({ projectId, serviceId }: { projectId: string; serv
   const me = useMe();
   const members = useMembers(projectId);
   const changes = useEditorChanges(serviceId);
-  const deployments = useDeployments(service ? serviceId : "", 1);
+  const deployments = useDeployments(service ? serviceId : "");
   const changed = useMemo(
     () => new Set((changes.data?.data ?? []).map((change) => change.path)),
     [changes.data],
@@ -196,6 +196,8 @@ export function EditorScreen({ projectId, serviceId }: { projectId: string; serv
     () => new Map((tree.data?.files ?? []).map((file) => [file.path, file])),
     [tree.data],
   );
+  // Recent files that are still in the tree: a deleted or renamed one would open blank.
+  const knownRecent = useMemo(() => recent.filter((path) => files.has(path)), [recent, files]);
   const nodes = useMemo(
     () => (tree.data && service ? buildFileTree(tree.data.files, service.rootDir) : []),
     [tree.data, service],
@@ -254,16 +256,32 @@ export function EditorScreen({ projectId, serviceId }: { projectId: string; serv
     return [...byId.values()].sort((a, b) => Number(b.self) - Number(a.self));
   }, [states]);
 
-  // "Kofi joined" / "Kofi left", once the editor has settled.
-  const known = useRef<Map<string, string> | null>(null);
+  // "Kofi opened server.js" / "Kofi left server.js": only for files that stay open and connected,
+  // so opening or closing a tab of your own never announces anyone.
+  const known = useRef<Map<string, Map<string, string>>>(new Map());
   useEffect(() => {
-    const now = new Map(everyone.filter((p) => !p.self).map((p) => [p.user.id, p.user.name]));
+    const now = new Map<string, Map<string, string>>();
+    for (const [path, state] of Object.entries(states)) {
+      if (state.connection !== "connected" || !state.people) continue;
+      now.set(
+        path,
+        new Map(state.people.filter((p) => !p.self).map((p) => [p.user.id, p.user.name])),
+      );
+    }
     const before = known.current;
     known.current = now;
-    if (!before) return;
-    for (const [id, name] of now) if (!before.has(id)) toast(`${name} joined`, { duration: 2500 });
-    for (const [id, name] of before) if (!now.has(id)) toast(`${name} left`, { duration: 2500 });
-  }, [everyone]);
+    for (const [path, people] of now) {
+      const had = before.get(path);
+      if (!had) continue;
+      const file = fileName(path);
+      for (const [id, name] of people) {
+        if (!had.has(id)) toast(`${name} opened ${file}`, { duration: 2500 });
+      }
+      for (const [id, name] of had) {
+        if (!people.has(id)) toast(`${name} left ${file}`, { duration: 2500 });
+      }
+    }
+  }, [states]);
   // Stop following someone who left.
   useEffect(() => {
     if (following && !everyone.some((person) => person.user.id === following)) setFollowing(null);
@@ -349,7 +367,13 @@ export function EditorScreen({ projectId, serviceId }: { projectId: string; serv
       run: () => updateSettings({ minimap: !settings.minimap }),
     },
     ...(service?.url
-      ? [{ id: "live", label: "Open the live site", run: () => window.open(service.url, "_blank") }]
+      ? [
+          {
+            id: "live",
+            label: "Open the live site",
+            run: () => window.open(service.url, "_blank", "noopener,noreferrer"),
+          },
+        ]
       : []),
     {
       id: "deployments",
@@ -425,7 +449,9 @@ export function EditorScreen({ projectId, serviceId }: { projectId: string; serv
   }
 
   const latest = deployments.data?.data[0];
-  const reconnecting = state?.connection === "disconnected" && state.everConnected && !state.error;
+  // Up from the first lost connection until it's back, through every retry in between.
+  const reconnecting =
+    state?.everConnected === true && state.connection !== "connected" && !state.error;
 
   return (
     <div className="zone-ground flex min-h-0 flex-1 flex-col bg-background text-foreground">
@@ -713,9 +739,9 @@ export function EditorScreen({ projectId, serviceId }: { projectId: string; serv
                 title="Open a file"
                 description="Pick a file on the left. Everyone with the same file open sees each other's changes as they type."
               >
-                {recent.length > 0 ? (
+                {knownRecent.length > 0 ? (
                   <ul className="flex w-full flex-col gap-1" aria-label="Recent files">
-                    {recent.map((path) => (
+                    {knownRecent.map((path) => (
                       <li key={path}>
                         <button
                           type="button"

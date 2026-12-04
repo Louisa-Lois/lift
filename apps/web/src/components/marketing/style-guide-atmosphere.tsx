@@ -68,8 +68,8 @@ export function AtmosphereKit() {
           </figcaption>
           <ThinkingPup
             title="Lift is reading your repo"
-            detail="While the AI works: what it checks, one at a time."
-            checks={["Reading package.json", "Finding the start command", "Looking for a database"]}
+            detail="While the AI works: what it looks at."
+            checks={["package.json and any other manifests", ".env.example, for the variables"]}
           />
         </figure>
       </div>

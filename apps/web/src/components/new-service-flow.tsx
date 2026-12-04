@@ -14,13 +14,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useCreatePlan } from "@/lib/hooks/use-plans";
 
-/** What the planner looks at, shown while it works (PRD 03, "Onboarding planner"). */
+/** What the planner reads (PRD 03, "Onboarding planner"): files by usefulness, lockfiles by name. */
 const PLAN_CHECKS = [
-  "Reading package.json and the lockfile",
-  "Finding how the app builds and starts",
-  "Working out the port and a health check",
-  "Looking for a database it needs",
-  "Listing the variables it reads",
+  "The file tree, and which lockfile it has",
+  "package.json and any other manifests",
+  ".env.example, for the variables",
+  "Framework configs and the README",
+  "Database schemas, such as Prisma or Drizzle",
 ];
 
 /** Seconds since `since`, ticking while it's set. */
@@ -50,6 +50,10 @@ export function NewServiceFlow() {
   const createPlan = useCreatePlan();
   // A plan that arrives after Cancel is dropped, not opened.
   const attempt = useRef(0);
+  // Focus follows the step: into the planning moment when it starts, back to the button on Cancel.
+  const planningRef = useRef<HTMLElement>(null);
+  const aiButton = useRef<HTMLButtonElement>(null);
+  const [focusAfterCancel, setFocusAfterCancel] = useState(false);
   const planning = createPlan.isPending;
   const elapsed = useElapsed(planning ? startedAt : null);
 
@@ -76,7 +80,18 @@ export function NewServiceFlow() {
   function cancel() {
     attempt.current++;
     createPlan.reset();
+    setFocusAfterCancel(true);
   }
+
+  useEffect(() => {
+    if (planning) planningRef.current?.focus();
+  }, [planning]);
+  useEffect(() => {
+    if (focusAfterCancel && !planning) {
+      aiButton.current?.focus();
+      setFocusAfterCancel(false);
+    }
+  }, [focusAfterCancel, planning]);
 
   const step = repo === null ? 0 : planning ? 1 : 0;
 
@@ -161,8 +176,10 @@ export function NewServiceFlow() {
             </div>
           ) : planning ? (
             <section
+              ref={planningRef}
+              tabIndex={-1}
               aria-label="Lift is planning"
-              className="atmo-card flex flex-col items-center gap-6 px-6 py-10"
+              className="atmo-card flex flex-col items-center gap-6 px-6 py-10 outline-none"
             >
               <ThinkingPup
                 title={`Lift is reading ${repo.name}`}
@@ -216,7 +233,12 @@ export function NewServiceFlow() {
                     </p>
                   </div>
                 ) : null}
-                <Button size="lg" className="mt-auto w-fit" onClick={() => planWithAi(repo)}>
+                <Button
+                  ref={aiButton}
+                  size="lg"
+                  className="mt-auto w-fit"
+                  onClick={() => planWithAi(repo)}
+                >
                   {createPlan.isError ? null : <SparklesIcon aria-hidden="true" />}
                   {createPlan.isError ? "Try again" : "Continue with AI"}
                 </Button>

@@ -36,13 +36,15 @@ export function EditorTabs({
   onReorder: (tabs: string[]) => void;
 }) {
   const [dragging, setDragging] = useState<string | null>(null);
-  const [over, setOver] = useState<string | null>(null);
+  // The tab under the pointer, and which half of it: dropping on the right half goes after it, so
+  // a tab can move one place right, and reach the last place.
+  const [over, setOver] = useState<{ path: string; after: boolean } | null>(null);
 
-  function drop(target: string) {
+  function drop(target: string, after: boolean) {
     if (!dragging || dragging === target) return;
     const rest = tabs.filter((tab) => tab !== dragging);
-    rest.splice(rest.indexOf(target), 0, dragging);
-    onReorder(rest);
+    rest.splice(rest.indexOf(target) + (after ? 1 : 0), 0, dragging);
+    if (rest.join("\n") !== tabs.join("\n")) onReorder(rest);
   }
 
   if (tabs.length === 0) return null;
@@ -69,15 +71,21 @@ export function EditorTabs({
                 onDragStart={(event) => {
                   setDragging(path);
                   event.dataTransfer.effectAllowed = "move";
+                  // Firefox starts a drag only once it carries some data.
+                  event.dataTransfer.setData("text/plain", path);
                 }}
                 onDragOver={(event) => {
                   event.preventDefault();
-                  setOver(path);
+                  const box = event.currentTarget.getBoundingClientRect();
+                  const after = event.clientX > box.left + box.width / 2;
+                  setOver((current) =>
+                    current?.path === path && current.after === after ? current : { path, after },
+                  );
                 }}
-                onDragLeave={() => setOver((current) => (current === path ? null : current))}
+                onDragLeave={() => setOver((current) => (current?.path === path ? null : current))}
                 onDrop={(event) => {
                   event.preventDefault();
-                  drop(path);
+                  drop(path, over?.path === path && over.after);
                   setDragging(null);
                   setOver(null);
                 }}
@@ -89,7 +97,12 @@ export function EditorTabs({
                   if (event.button === 1) onClose(path);
                 }}
                 data-dragging={dragging === path || undefined}
-                data-drop-before={(over === path && dragging !== path) || undefined}
+                data-drop-before={
+                  (over?.path === path && !over.after && dragging !== path) || undefined
+                }
+                data-drop-after={
+                  (over?.path === path && over.after && dragging !== path) || undefined
+                }
                 className={cn(
                   "ground-tab group flex shrink-0 items-center gap-1 border-r font-mono text-xs transition-colors",
                   isActive

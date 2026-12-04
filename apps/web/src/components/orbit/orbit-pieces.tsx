@@ -46,28 +46,34 @@ const INDEX: Partial<Record<DeploymentStatus, number>> = {
 
 /**
  * Where a deployment is on its way up (UI-03): Queued → Building → Deploying → Live. `reached`
- * is every status its timeline went through, so a failure or a cancel stops on the step it
- * happened in.
+ * is every status its timeline went through: a step it never went through (a rollback starts at
+ * Deploying, so it never queues or builds) is marked skipped, not done, and a failure or a cancel
+ * stops on the step it happened in. Each step says its state in words for screen readers.
  */
 export function LaunchSteps({
   status,
-  reached = [],
+  reached,
   className,
 }: {
   status: DeploymentStatus;
+  /** The statuses its timeline went through; without it, every earlier step counts as reached. */
   reached?: DeploymentStatus[];
   className?: string;
 }) {
   const stopped = status === "failed" || status === "canceled";
-  const furthest = Math.max(0, ...reached.map((step) => INDEX[step] ?? 0));
-  const current = stopped ? furthest : (INDEX[status] ?? 0);
   const live = status === "active" || status === "superseded";
+  const went = new Set((reached ?? []).map((step) => INDEX[step]).filter((n) => n !== undefined));
+  const furthest = Math.max(0, ...went);
+  const current = stopped ? furthest : live ? 3 : (INDEX[status] ?? 0);
+  const passed = (index: number) => (reached === undefined ? true : went.has(index));
   return (
     <ol className={cn("launch-steps", className)} aria-label="Deployment progress">
       {STEPS.map((step, index) => {
         const state =
-          live || index < current
-            ? "done"
+          index < current || (live && index === current)
+            ? passed(index) || index === current
+              ? "done"
+              : "skipped"
             : index === current
               ? stopped
                 ? status
@@ -83,8 +89,18 @@ export function LaunchSteps({
               ) : null}
             </span>
             <span className="zone-label">{step}</span>
-            {state === "failed" ? <span className="sr-only"> (failed here)</span> : null}
-            {state === "canceled" ? <span className="sr-only"> (canceled here)</span> : null}
+            <span className="sr-only">
+              {` (${
+                {
+                  done: "done",
+                  skipped: "skipped",
+                  current: "now",
+                  next: "not yet",
+                  failed: "failed here",
+                  canceled: "canceled here",
+                }[state]
+              })`}
+            </span>
           </li>
         );
       })}

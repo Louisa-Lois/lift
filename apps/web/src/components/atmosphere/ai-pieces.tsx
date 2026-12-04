@@ -1,7 +1,7 @@
 "use client";
 
 import type { PlanConfidence } from "@lift/shared";
-import { useEffect, useState } from "react";
+import { useId } from "react";
 import { Pup, type PupPose } from "@/components/brand/pup";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -94,9 +94,9 @@ export function AiBadge({
 }
 
 /**
- * Lift at work (UI-03): the thinking pup, a line about what it's doing, and, while it waits, the
- * things it checks, one highlighted at a time. The checks are what Lift looks at, not a live
- * report: the API answers once, at the end, so nothing here claims a step is done.
+ * Lift at work (UI-03): the thinking pup, a line about what it's doing, and what it looks at.
+ * The list holds still: the API answers once, at the end, so nothing here moves as if it were
+ * live progress.
  */
 export function ThinkingPup({
   title,
@@ -111,16 +111,7 @@ export function ThinkingPup({
   pose?: PupPose;
   className?: string;
 }) {
-  const [current, setCurrent] = useState(0);
-  useEffect(() => {
-    if (!checks || checks.length < 2) return;
-    const timer = window.setInterval(
-      () => setCurrent((index) => (index + 1) % checks.length),
-      2200,
-    );
-    return () => window.clearInterval(timer);
-  }, [checks]);
-
+  const listLabel = useId();
   return (
     <div className={cn("flex flex-col items-center gap-4 text-center", className)}>
       <Pup pose={pose} className="w-36 sm:w-44" />
@@ -136,14 +127,19 @@ export function ThinkingPup({
         {detail ? <p className="text-muted-foreground">{detail}</p> : null}
       </div>
       {checks ? (
-        <ul className="checks" aria-label="What Lift checks">
-          {checks.map((check, index) => (
-            <li key={check} data-current={index === current || undefined}>
-              <AiMark className="size-3.5" twinkle={index === current} />
-              {check}
-            </li>
-          ))}
-        </ul>
+        <div className="flex flex-col gap-2">
+          <p className="text-muted-foreground text-sm" id={listLabel}>
+            Lift looks at:
+          </p>
+          <ul className="checks" aria-labelledby={listLabel}>
+            {checks.map((check) => (
+              <li key={check}>
+                <AiMark className="size-3.5" />
+                {check}
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
     </div>
   );

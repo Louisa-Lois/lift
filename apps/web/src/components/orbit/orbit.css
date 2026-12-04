@@ -624,3 +624,14 @@
 .timeline-dot {
   box-shadow: 0 0 0 3px var(--card);
 }
+/* A step the deployment never went through (a rollback starts at Deploying) */
+.launch-steps > li[data-state="skipped"] {
+  color: var(--muted-foreground);
+}
+.launch-steps > li[data-state="skipped"] .launch-step-dot {
+  border-style: dashed;
+}
+.launch-steps > li[data-state="skipped"] > .zone-label {
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in oklab, var(--muted-foreground) 60%, transparent);
+}

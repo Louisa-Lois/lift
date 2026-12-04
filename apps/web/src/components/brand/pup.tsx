@@ -53,8 +53,9 @@ function seed(text: string): number {
 /**
  * The pup in one of its poses, alive: it breathes, blinks, wags its tail, and the marks around it
  * (sparkles, Zzz, the tick or cross) move. Each pose is the original art cut into layers by
- * scripts/rig-pup.py, so at rest it looks exactly like the drawing. It holds still for anyone who
- * prefers reduced motion, or with `still`.
+ * scripts/rig-pup.py, so at rest it looks exactly like the drawing. For anyone who prefers reduced
+ * motion it's the plain drawing, and the moving layers (lazy, and not displayed) are never fetched;
+ * `still` gives the plain drawing everywhere.
  *
  * Decorative unless you give it `alt`: the words around it should already say what it shows.
  */
@@ -120,15 +121,21 @@ export function Pup({
             transformOrigin: `${rig.tail.origin[0]}% ${rig.tail.origin[1]}%`,
           }}
         />
-        {/* biome-ignore lint/performance/noImgElement: the pup's body, a small static WebP */}
-        <img
-          src={layer("body")}
-          alt={alt}
-          width={width}
-          height={height}
-          loading="lazy"
-          className="pup-base"
-        />
+        {/* With reduced motion, the base is the plain drawing and the moving layers stay unloaded. */}
+        <picture>
+          <source
+            media="(prefers-reduced-motion: reduce)"
+            srcSet={`/brand/mascot/pup-${pose}.webp`}
+          />
+          <img
+            src={layer("body")}
+            alt={alt}
+            width={width}
+            height={height}
+            loading="lazy"
+            className="pup-base"
+          />
+        </picture>
         {rig.lids.map((lid, index) => (
           // biome-ignore lint/performance/noImgElement: an eyelid, a tiny static WebP
           <img
