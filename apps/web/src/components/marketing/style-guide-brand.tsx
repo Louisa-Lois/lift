@@ -159,7 +159,7 @@ export function MascotGallery() {
           className="shape-pebble flex flex-col items-center gap-2 border bg-card p-4 text-center text-card-foreground"
         >
           <div className="flex h-28 items-end justify-center">
-            <Pup pose={pose} alt={`The pup, ${pose}`} className="max-h-28 w-auto" />
+            <Pup pose={pose} alt={`The pup, ${pose}`} className="w-24" />
           </div>
           <figcaption className="flex flex-col gap-0.5">
             <span className="font-mono text-xs">pup-{pose}</span>
