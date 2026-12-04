@@ -120,35 +120,27 @@ function Cursor({ colour, name }: { colour: string; name: string }) {
 export function DiagnosisMock() {
   return (
     <figure
-      aria-label="An AI diagnosis of a failed deploy, with the log lines it found and a fix to approve"
+      aria-label="An AI diagnosis of a failed deploy, with the log lines it found and the fix Lift made"
       className="flex flex-col gap-3 rounded-2xl border bg-card p-5 text-card-foreground shadow-xl"
     >
       <div className="flex items-center gap-2 text-xs">
         <span className="size-2 rounded-full bg-(--status-failed)" />
-        <span className="font-medium">Build failed</span>
+        <span className="font-medium">Health check failed</span>
         <span className="text-muted-foreground">· attempt 1 of 3</span>
       </div>
       <p className="font-medium">What went wrong</p>
       <p className="text-muted-foreground text-sm">
-        The build can't find <code className="font-mono">express</code>: it's imported in server.ts
-        but missing from package.json.
+        The app listens on port 8080, but Lift was checking port 3000.
       </p>
       <div className="rounded-lg bg-muted p-3 font-mono text-[0.7rem] leading-5">
-        <div className="text-muted-foreground">#12 RUN npm run build</div>
+        <div className="text-muted-foreground">Server listening on 0.0.0.0:8080</div>
         <div className="rounded bg-(--status-failed)/20 px-1">
-          Error: Cannot find module &apos;express&apos;
+          Deploy failed: no healthy answer on port 3000 within 120s
         </div>
-        <div className="text-muted-foreground">#12 ERROR: exit code 1</div>
       </div>
       <div className="rounded-lg border p-3 font-mono text-[0.7rem] leading-5">
-        <div className="text-muted-foreground">package.json</div>
-        <div className="text-(--status-active)">+ &quot;express&quot;: &quot;^5.1.0&quot;</div>
-      </div>
-      <div className="flex gap-2">
-        <span className="rounded-full bg-primary px-3 py-1.5 font-medium text-primary-foreground text-xs">
-          Approve fix
-        </span>
-        <span className="rounded-full border px-3 py-1.5 font-medium text-xs">Reject</span>
+        <div className="text-muted-foreground">What Lift did</div>
+        <div className="text-(--status-active)">Set the port to 8080 and redeployed</div>
       </div>
     </figure>
   );

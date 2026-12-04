@@ -304,22 +304,23 @@ export function Landing() {
                 className="landing-phone-flyer md:hidden"
               />
               <ZoneHeading kicker="In the Atmosphere · the AI" title="An AI that flies with you.">
-                It reads your repo and plans the deployment, fixes builds that fail, and answers
-                questions in plain words. It always asks before it changes anything.
+                It reads your repo and plans the deployment, fixes the settings a failed deploy
+                needs, and answers questions about your project in plain words.
               </ZoneHeading>
               <DiagnosisMock />
               <div className="grid gap-4 sm:grid-cols-2">
                 <Feature icon={<WandSparklesIcon />} title="Plans the deploy">
                   Services, ports, databases and variables, worked out from your code.
                 </Feature>
-                <Feature icon={<BotIcon />} title="Fixes failed builds">
-                  It reads the log, finds the cause and proposes a fix, up to three tries.
+                <Feature icon={<BotIcon />} title="Fixes failed deploys">
+                  It reads the log, finds the cause and fixes settings like the port itself, up to
+                  three times.
                 </Feature>
                 <Feature icon={<MessageSquareIcon />} title="Answers questions">
                   "Why did my last deploy fail?" gets an answer with the evidence.
                 </Feature>
-                <Feature icon={<ShieldCheckIcon />} title="Asks first">
-                  Every change waits for your Approve.
+                <Feature icon={<ShieldCheckIcon />} title="Leaves your code to you">
+                  It never edits your code by itself: an AI edit waits for your Accept.
                 </Feature>
               </div>
             </div>
@@ -414,7 +415,7 @@ export function Landing() {
                 Claude Code, Cursor and others can deploy through Lift's MCP server.
               </Feature>
               <Feature icon={<BoxesIcon />} title="Your stack">
-                Next.js, Express, FastAPI, Django, Go, static sites, or any Dockerfile.
+                Next.js, Express, FastAPI, Django, Go and static sites, all built with Railpack.
               </Feature>
             </div>
           </section>
@@ -427,8 +428,8 @@ export function Landing() {
               {[
                 [
                   <ShieldCheckIcon key="i" />,
-                  "The AI asks first",
-                  "Every change it wants to make waits for your approval.",
+                  "The AI has limits",
+                  "Autofix can change only a few settings, like the port, and the API checks each one.",
                 ],
                 [
                   <BotIcon key="i" />,
