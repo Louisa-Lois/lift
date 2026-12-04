@@ -39,6 +39,7 @@ import {
 } from "@lift/shared";
 import * as fixtures from "@lift/shared/fixtures";
 import { HttpResponse, http } from "msw";
+import { committedText } from "./editor-samples";
 
 const api = (path: string) => `${API_BASE_PATH}${path}`;
 const APPS_DOMAIN = "apps.localhost";
@@ -228,14 +229,20 @@ const afterId = (id: string, after: string | null) => {
 
 /** Server-Sent Events from a script: `run` writes frames until it returns. */
 function eventStream(signal: AbortSignal, run: (send: (frame: string) => void) => Promise<void>) {
+  // The reader can cancel the body without the request's signal aborting; stop writing then too.
+  let open = true;
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
       const send = (frame: string) => {
-        if (!signal.aborted) controller.enqueue(encoder.encode(frame));
+        if (open && !signal.aborted) controller.enqueue(encoder.encode(frame));
       };
       send(": connected\n\n");
       await run(send);
-      if (!signal.aborted) controller.close();
+      if (open && !signal.aborted) controller.close();
+      open = false;
+    },
+    cancel() {
+      open = false;
     },
   });
   return new HttpResponse(body, {
@@ -588,6 +595,17 @@ export const handlers = [
     );
     return HttpResponse.json(fixtures.page(matches.slice(0, limit)));
   }),
+  // The editor's gutter compares each open file with what GitHub has (editor-samples.ts).
+  http.get(api("/github/repos/:owner/:repo/contents"), ({ request }) => {
+    const path = new URL(request.url).searchParams.get("path") ?? "";
+    const content = committedText(path);
+    return HttpResponse.json({
+      path,
+      sha: fixtures.editorTree.sha,
+      size: content.length,
+      content,
+    });
+  }),
   http.get(api("/github/repos/:owner/:repo/branches"), ({ params }) => {
     const branches = fixtures.githubBranches[`${params.owner}/${params.repo}`];
     return branches
@@ -731,15 +749,24 @@ export const handlers = [
       documentName: editorDocumentName(String(params.serviceId), path),
     });
   }),
-  // BE-18: two drafts; a commit "deploys" as the demo API's active deployment.
+  // BE-18: two drafts; a commit starts a mock deployment that builds, then goes live.
   http.get(api("/services/:serviceId/editor/changes"), () =>
     HttpResponse.json(fixtures.page(fixtures.editorChanges)),
   ),
-  http.post(api("/services/:serviceId/editor/commit"), async ({ request }) => {
-    EditorCommitBody.parse(await request.json());
+  http.post(api("/services/:serviceId/editor/commit"), async ({ params, request }) => {
+    const body = EditorCommitBody.parse(await request.json());
+    const service = findService(String(params.serviceId));
+    const commitSha = "c0ffee0".padEnd(40, "0");
+    // A new deployment that builds while its log replays, so the editor's lift-off has one to watch.
+    const deployment = service ? startDeployment(service) : null;
+    if (deployment) {
+      deployment.trigger = "editor";
+      deployment.commitSha = commitSha;
+      deployment.commitMessage = body.message;
+    }
     return HttpResponse.json({
-      commitSha: "c0ffee0".padEnd(40, "0"),
-      deploymentId: fixtures.services.api.activeDeploymentId,
+      commitSha,
+      deploymentId: deployment?.id ?? fixtures.services.api.activeDeploymentId,
     });
   }),
   http.post(api("/services/:serviceId/editor/discard"), async ({ request }) => {

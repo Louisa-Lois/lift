@@ -31,3 +31,39 @@
 .lift-editor .lift-ai-pending {
   background-color: color-mix(in oklab, var(--primary) 22%, transparent);
 }
+
+/* ── Ground (UI-03): the editor's frame, marks and motion. Every colour is a kit variable. ── */
+
+/* Change marks in the gutter, against what GitHub has */
+.lift-editor .lift-gutter {
+  margin-left: 4px;
+  /* biome-ignore lint/complexity/noImportantStyles: Monaco sets the mark's width inline */
+  width: 3px !important;
+  border-radius: 2px;
+}
+.lift-editor .lift-gutter-added {
+  background: var(--status-active);
+}
+.lift-editor .lift-gutter-modified {
+  background: var(--status-building);
+}
+.lift-editor .lift-gutter-removed {
+  /* biome-ignore lint/complexity/noImportantStyles: Monaco sets the mark's size inline */
+  height: 0 !important;
+  margin-top: 19px;
+  border-left: 5px solid var(--status-failed);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  background: none;
+  /* biome-ignore lint/complexity/noImportantStyles: Monaco sets the mark's size inline */
+  width: 0 !important;
+}
+
+/* The name flags on other people's cursors: pills, like the landing page's */
+.lift-editor .yRemoteSelectionHead::after {
+  top: -1.5em;
+  padding: 0.05em 0.45em;
+  border-radius: 999px 999px 999px 0.2em;
+  font-weight: 600;
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--lift-deep-space) 25%, transparent);
+}

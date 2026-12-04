@@ -43,6 +43,7 @@ export function LogViewer({
   state,
   highlight = null,
   emptyText,
+  className,
 }: {
   lines: LogEntry[];
   state: LogStreamState;
@@ -50,6 +51,8 @@ export function LogViewer({
   highlight?: number | null;
   /** What to say when there are no lines and none are on their way. */
   emptyText?: string;
+  /** Overrides the size, such as the editor's short deploy drawer. */
+  className?: string;
 }) {
   const list = useRef<VirtuosoHandle>(null);
   const [atBottom, setAtBottom] = useState(true);
@@ -58,7 +61,12 @@ export function LogViewer({
   }, [highlight]);
 
   return (
-    <div className="relative flex h-[calc(100dvh-16rem)] min-h-96 flex-col overflow-hidden rounded-lg border bg-card font-mono text-xs leading-5">
+    <div
+      className={cn(
+        "relative flex h-[calc(100dvh-16rem)] min-h-96 flex-col overflow-hidden rounded-lg border bg-card font-mono text-xs leading-5",
+        className,
+      )}
+    >
       {state === "reconnecting" ? (
         <div
           role="status"

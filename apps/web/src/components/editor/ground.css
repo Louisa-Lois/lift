@@ -1,0 +1,72 @@
+/* The editor's Ground frame (UI-03): panels, tabs, the rocket, typing and the reconnect veil. */
+
+/* Panels and bars */
+.ground-panel {
+  background: color-mix(in oklab, var(--card) 70%, var(--background));
+}
+.ground-bar {
+  background: color-mix(in oklab, var(--card) 55%, var(--background));
+}
+
+/* A tab being dragged, and where it will land */
+.ground-tab[data-dragging] {
+  opacity: 0.5;
+}
+.ground-tab[data-drop-before] {
+  box-shadow: inset 2px 0 0 var(--primary);
+}
+
+/* Commit & deploy: the rocket lifts off on hover and when it's pressed */
+.ground-rocket {
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+button:hover > .ground-rocket,
+button:focus-visible > .ground-rocket {
+  transform: translateY(-2px);
+}
+button[data-launching] > .ground-rocket {
+  animation: ground-launch 0.9s cubic-bezier(0.55, 0, 0.75, 0) forwards;
+}
+@keyframes ground-launch {
+  0% {
+    transform: translateY(0);
+  }
+  20% {
+    transform: translateY(1px) rotate(-3deg);
+  }
+  100% {
+    transform: translateY(-28px);
+    opacity: 0;
+  }
+}
+
+/* Typing: a soft pulse on a collaborator's avatar */
+.ground-typing {
+  animation: ground-typing 1s ease-in-out infinite;
+}
+@keyframes ground-typing {
+  50% {
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 35%, transparent);
+  }
+}
+
+/* The lift-off tracker's rocket climbing its steps */
+.ground-climb {
+  transition: left 0.9s cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* The editor dimmed while it reconnects */
+.ground-veil {
+  background: color-mix(in oklab, var(--background) 65%, transparent);
+  backdrop-filter: blur(2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ground-rocket,
+  .ground-climb,
+  .ground-typing,
+  button[data-launching] > .ground-rocket {
+    animation: none;
+    transition: none;
+  }
+}

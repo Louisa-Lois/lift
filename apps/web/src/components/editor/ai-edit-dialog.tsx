@@ -5,6 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Loader2Icon, SparklesIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { Pup } from "@/components/brand/pup";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -28,6 +29,14 @@ function linesOf(text: string): string {
   const count = text.replace(/\n$/, "").split("\n").length;
   return count === 1 ? "1 line" : `${count} lines`;
 }
+
+/** One-click starting points for the instruction. */
+const SUGGESTIONS = [
+  "Add a /health route",
+  "Read the port from PORT",
+  "Handle errors here",
+  "Explain this with comments",
+];
 
 /**
  * "Edit with AI" in the live editor: describe a change to the selected code, see the assistant's
@@ -113,9 +122,31 @@ export function AiEditDialog({
               aria-label="What should change?"
               placeholder="Describe the change, such as “Make the heading say Hello from Lift”"
             />
+            <fieldset className="flex flex-wrap gap-1.5">
+              <legend className="sr-only">Suggestions</legend>
+              {SUGGESTIONS.map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  disabled={suggest.isPending}
+                  onClick={() => setInstruction(suggestion)}
+                  className="rounded-full border bg-muted/50 px-2.5 py-1 text-xs transition-colors hover:border-primary/60 hover:bg-primary/10 disabled:opacity-50"
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </fieldset>
             <p className="text-muted-foreground text-xs">
               {linesOf(request.selection)} selected. The assistant also reads the code around it.
             </p>
+            {suggest.isPending ? (
+              <div className="flex items-center gap-3 rounded-xl bg-muted/50 p-3" role="status">
+                <Pup pose="thinking" className="w-12" />
+                <p className="text-muted-foreground text-sm">
+                  Reading your code and writing the change…
+                </p>
+              </div>
+            ) : null}
             {suggest.isError ? (
               <p role="alert" className="text-destructive text-sm">
                 {errorText(suggest.error)}

@@ -7,6 +7,7 @@ import {
   fileProblem,
   othersIn,
   peopleIn,
+  presenceVar,
   type TreeNode,
 } from "@/lib/editor-files";
 
@@ -68,15 +69,33 @@ describe("presence", () => {
     expect(othersIn(states, 3).map((entry) => entry.clientId)).toEqual([7, 9]);
   });
 
-  it("colours each cursor and flags it with the name, escaped", () => {
+  it("colours each cursor from the kit and flags it with the name, escaped", () => {
     const css = cursorCss([
       { clientId: 7, user: { ...kwame, name: 'Kwame "K" \\ Asante\n} body { display: none' } },
     ]);
-    expect(css).toContain(".yRemoteSelection-7 { background-color: #38bdf840; }");
-    expect(css).toContain(".yRemoteSelectionHead-7 { border-color: #38bdf8; }");
+    // #38bdf8 is the API's seventh colour, so it paints with the kit's --presence-7.
+    expect(css).toContain(
+      ".yRemoteSelection-7 { background-color: color-mix(in oklab, var(--presence-7) 28%, transparent); }",
+    );
+    expect(css).toContain(".yRemoteSelectionHead-7 { border-color: var(--presence-7); }");
     // Cut to 40 characters, quotes and backslashes escaped, the line break gone: still one string.
     expect(css).toContain(
-      'content: "Kwame \\"K\\" \\\\ Asante } body { display: non"; background-color: #38bdf8; }',
+      'content: "Kwame \\"K\\" \\\\ Asante } body { display: non"; background-color: var(--presence-7); }',
     );
+  });
+});
+
+describe("presence colours", () => {
+  it("paints every collaborator with one of the kit's eight presence colours", () => {
+    expect(presenceVar("#f87171")).toBe("var(--presence-1)");
+    expect(presenceVar("#38bdf8")).toBe("var(--presence-7)");
+    // Ten API colours over eight kit colours: the ninth and tenth wrap round.
+    expect(presenceVar("#c084fc")).toBe("var(--presence-1)");
+    expect(presenceVar("#123456")).toBe("var(--presence-1)");
+  });
+
+  it("marks someone who typed in the last moments as typing", () => {
+    const people = peopleIn([{ clientId: 7, user: kwame, typingAt: Date.now() }], 3);
+    expect(people[0]?.typing).toBe(true);
   });
 });
