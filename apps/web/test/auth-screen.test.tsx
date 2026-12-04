@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthScreen } from "@/components/login/auth-screen";
 import { api } from "@/lib/api";
 
-// The sign-in and sign-up pages (UI-03): GitHub signs you in for real; email, Google and
-// Microsoft are shown but disabled until the API supports them.
+// The sign-in and sign-up pages (UI-03): GitHub is the only way in, because Lift deploys from
+// GitHub repos. Nothing offers a method the API doesn't have.
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
@@ -33,14 +33,15 @@ describe("the sign-in page", () => {
     expect(github.getAttribute("href")).toBe("/api/v1/auth/github/start");
   });
 
-  it("shows email, Google and Microsoft as coming soon, not usable yet", () => {
+  it("offers no method the API doesn't have", () => {
     renderWithQueries(<AuthScreen mode="signin" />);
-    expect(screen.getByRole("button", { name: /Google/ })).toHaveProperty("disabled", true);
-    expect(screen.getByRole("button", { name: /Microsoft/ })).toHaveProperty("disabled", true);
-    // Inside a disabled fieldset, so they match :disabled
-    expect(screen.getByLabelText("Email").matches(":disabled")).toBe(true);
-    expect(screen.getByLabelText("Password").matches(":disabled")).toBe(true);
-    expect(screen.getByText(/coming soon/)).toBeTruthy();
+    for (const name of [/Google/, /Microsoft/, /^Sign in$/]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+    expect(screen.queryByLabelText("Email")).toBeNull();
+    expect(screen.queryByLabelText("Password")).toBeNull();
+    expect(screen.queryByText(/coming soon/i)).toBeNull();
+    expect(screen.getByText(/so you sign in with GitHub/)).toBeTruthy();
   });
 
   it("links to sign-up, keeping where you were heading", () => {
@@ -58,10 +59,11 @@ describe("the sign-in page", () => {
 });
 
 describe("the sign-up page", () => {
-  it("signs up with GitHub and asks for a name", () => {
+  it("signs up with GitHub, and only with GitHub", () => {
     renderWithQueries(<AuthScreen mode="signup" />);
     expect(screen.getByRole("link", { name: /Sign up with GitHub/ })).toBeTruthy();
-    expect(screen.getByLabelText("Name")).toBeTruthy();
+    expect(screen.queryByLabelText("Name")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Create account/ })).toBeNull();
     expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe(
       "/login?next=%2Fprojects",
     );
