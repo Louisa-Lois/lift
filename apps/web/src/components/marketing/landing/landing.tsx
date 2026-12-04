@@ -87,7 +87,7 @@ function Wordmark() {
   );
 }
 
-function Nav({ zone }: { zone: Zone }) {
+function Nav({ zone, signedIn }: { zone: Zone; signedIn: boolean }) {
   return (
     <header
       className={cn(
@@ -128,15 +128,26 @@ function Nav({ zone }: { zone: Zone }) {
           </a>
         </div>
         <div className="ml-auto flex items-center gap-2 md:gap-4">
-          <Link href="/login" className="font-medium text-sm hover:underline">
-            Sign in
-          </Link>
-          <Link
-            href="/signup"
-            className="rounded-full bg-primary px-4 py-2 font-medium text-primary-foreground text-sm transition-colors hover:bg-primary/85"
-          >
-            Get started
-          </Link>
+          {signedIn ? (
+            <Link
+              href="/projects"
+              className="rounded-full bg-primary px-4 py-2 font-medium text-primary-foreground text-sm transition-colors hover:bg-primary/85"
+            >
+              Open dashboard
+            </Link>
+          ) : (
+            <>
+              <Link href="/login" className="font-medium text-sm hover:underline">
+                Sign in
+              </Link>
+              <Link
+                href="/signup"
+                className="rounded-full bg-primary px-4 py-2 font-medium text-primary-foreground text-sm transition-colors hover:bg-primary/85"
+              >
+                Get started
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </header>
@@ -193,7 +204,11 @@ function useLaunched() {
   return launched;
 }
 
-export function Landing() {
+/**
+ * The landing page. `signedIn` (the session cookie is there, src/app/(marketing)/page.tsx) swaps
+ * sign-in and sign-up for the way into the dashboard, and "Deploy from GitHub" for a new project.
+ */
+export function Landing({ signedIn = false }: { signedIn?: boolean }) {
   const zone = useZoneInView();
   const launched = useLaunched();
   const pose: CrewPose = !launched
@@ -209,7 +224,7 @@ export function Landing() {
       className="landing min-h-dvh bg-background text-foreground"
       data-launched={launched || undefined}
     >
-      <Nav zone={zone} />
+      <Nav zone={zone} signedIn={signedIn} />
       <LandingRocket pose={pose} />
 
       <main>
@@ -247,7 +262,7 @@ export function Landing() {
                 </p>
                 <div className="flex flex-wrap items-center gap-3">
                   <Link
-                    href="/login"
+                    href={signedIn ? "/new" : "/login"}
                     className="rounded-full bg-primary px-6 py-3 font-medium text-primary-foreground transition-colors hover:bg-primary/85"
                   >
                     Deploy from GitHub
@@ -470,10 +485,10 @@ export function Landing() {
                 </h2>
                 <p className="text-lg opacity-90">Paste a repo. Lift does the rest.</p>
                 <Link
-                  href="/signup"
+                  href={signedIn ? "/new" : "/signup"}
                   className="mt-2 self-start rounded-full bg-(--lift-cloud-white) px-6 py-3 font-medium text-(--lift-deep-space) transition-opacity hover:opacity-90"
                 >
-                  Get started with GitHub
+                  {signedIn ? "Deploy from GitHub" : "Get started with GitHub"}
                 </Link>
               </div>
               <Pup
@@ -510,12 +525,20 @@ export function Landing() {
             >
               Source on GitHub
             </a>
-            <Link href="/login" className="underline underline-offset-4">
-              Sign in
-            </Link>
-            <Link href="/signup" className="underline underline-offset-4">
-              Create an account
-            </Link>
+            {signedIn ? (
+              <Link href="/projects" className="underline underline-offset-4">
+                Open dashboard
+              </Link>
+            ) : (
+              <>
+                <Link href="/login" className="underline underline-offset-4">
+                  Sign in
+                </Link>
+                <Link href="/signup" className="underline underline-offset-4">
+                  Create an account
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </footer>

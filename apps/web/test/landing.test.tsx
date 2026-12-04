@@ -1,6 +1,11 @@
+import { SESSION_COOKIE } from "@lift/shared";
 import { cleanup, render, screen } from "@testing-library/react";
+import { cookies } from "next/headers";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import HomePage from "@/app/(marketing)/page";
 import { Landing } from "@/components/marketing/landing/landing";
+
+vi.mock("next/headers", () => ({ cookies: vi.fn() }));
 
 // jsdom has no matchMedia, which GSAP's ScrollTrigger reads when it loads.
 vi.hoisted(() => {
@@ -19,8 +24,8 @@ vi.hoisted(() => {
   }
 });
 
-// The landing page (UI-02): no API calls, every button leads to sign-in or sign-up, and every
-// image has alt text.
+// The landing page (UI-02): no API calls, every image has alt text, and its buttons lead to sign-in
+// or sign-up, or for a signed-in visitor, to the dashboard.
 
 afterEach(() => cleanup());
 
@@ -33,6 +38,21 @@ describe("the landing page", () => {
     for (const link of screen.getAllByRole("link", { name: /Get started/ })) {
       expect(link.getAttribute("href")).toBe("/signup");
     }
+  });
+
+  it("takes a signed-in visitor to the dashboard instead of sign-in and sign-up", () => {
+    render(<Landing signedIn />);
+    for (const name of ["Sign in", /Get started/, "Create an account"]) {
+      expect(screen.queryByRole("link", { name })).toBeNull();
+    }
+    // The nav's button and the footer's link.
+    const dashboard = screen.getAllByRole("link", { name: "Open dashboard" });
+    expect(dashboard).toHaveLength(2);
+    for (const link of dashboard) expect(link.getAttribute("href")).toBe("/projects");
+    // The hero's and the closing call to action start a new project.
+    const deploy = screen.getAllByRole("link", { name: "Deploy from GitHub" });
+    expect(deploy).toHaveLength(2);
+    for (const link of deploy) expect(link.getAttribute("href")).toBe("/new");
   });
 
   it("tells the story in three zones, then the sections every theme shares", () => {
@@ -64,5 +84,27 @@ describe("the landing page", () => {
     render(<Landing />);
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
+  });
+});
+
+describe("the home page", () => {
+  function withCookies(names: string[]) {
+    vi.mocked(cookies).mockResolvedValue({
+      has: (name: string) => names.includes(name),
+    } as unknown as Awaited<ReturnType<typeof cookies>>);
+  }
+
+  it("counts a visitor with a session cookie as signed in", async () => {
+    withCookies([SESSION_COOKIE]);
+    render(await HomePage());
+    expect(screen.getAllByRole("link", { name: "Open dashboard" })).toHaveLength(2);
+    expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+  });
+
+  it("offers sign-in to everyone else", async () => {
+    withCookies(["some_other_cookie"]);
+    render(await HomePage());
+    expect(screen.getAllByRole("link", { name: "Sign in" })).toHaveLength(2);
+    expect(screen.queryByRole("link", { name: "Open dashboard" })).toBeNull();
   });
 });
