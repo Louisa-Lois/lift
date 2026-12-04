@@ -1,0 +1,47 @@
+{
+  "startedAt": "2026-12-04T03:30:50.325Z",
+  "mode": "broken-only",
+  "apiUrl": "http://localhost:3000/api/v1",
+  "counts": {
+    "healthyCases": 0,
+    "scored": 0,
+    "errors": 0,
+    "exactMatches": 0,
+    "planAccuracy": 0,
+    "brokenCases": 1,
+    "brokenPassed": 1,
+    "brokenErrors": 0,
+    "autofixSuccess": 0,
+    "medianAttempts": null,
+    "demoFixed": 0,
+    "demoCases": 0,
+    "classificationAccuracy": 1
+  },
+  "results": [],
+  "broken": [
+    {
+      "id": "broken-code-error-01",
+      "repo": "Lift-platform/next-hello",
+      "ref": "c806cb08e8ac529b4a28f20fe7f0d56d5e063880",
+      "branch": "lyse/AI-05-code-error",
+      "demo": false,
+      "expectedCategory": "code_error",
+      "expectation": "hand_off",
+      "status": "passed",
+      "outcome": "failed",
+      "attempts": 0,
+      "firstCategory": "code_error",
+      "categoryCorrect": true,
+      "diagnoses": [
+        {
+          "deploymentId": "dep_2rd8icicyhd9ke5hhi0vmxdh",
+          "category": "code_error",
+          "status": "needs_human",
+          "summary": "The app starts and listens on port 3000 but the root route returns HTTP 500 because it throws a seeded runtime error (\"Seeded runtime failure for the eval case\"), which is an application code error rather than a configuration issue.",
+          "attempt": 1
+        }
+      ],
+      "seconds": 222
+    }
+  ]
+}

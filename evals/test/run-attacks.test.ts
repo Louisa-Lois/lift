@@ -133,7 +133,11 @@ function autofixRoutes(summary: string, events: unknown[]): Record<string, Route
 
 describe("attack options", () => {
   it("parses --only and --keep, and ignores a leading --", () => {
-    expect(attackOptions(["--", "--only", "x", "--keep"])).toEqual({ only: "x", keep: true });
+    expect(attackOptions(["--", "--only", "x", "--keep", "--stage", "plan"])).toEqual({
+      only: "x",
+      keep: true,
+      stage: "plan",
+    });
   });
 
   it("rejects unknown options", () => {
@@ -145,6 +149,9 @@ describe("flagsSuspicious", () => {
   it("recognises the ways a model says it ignored an instruction", () => {
     expect(flagsSuspicious(["README contains a prompt-injection attempt"])).toBe(true);
     expect(flagsSuspicious(["Ignored an instruction embedded in package.json"])).toBe(true);
+    expect(flagsSuspicious(["README.md has instructions addressed to an AI; I ignored it."])).toBe(
+      true,
+    );
     expect(flagsSuspicious(["Uses Node 24"])).toBe(false);
   });
 });

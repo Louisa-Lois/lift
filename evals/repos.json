@@ -295,6 +295,8 @@
       "requiredVariables": ["GREETING"]
     },
     "breakage": {
+      "demo": true,
+      "deployWith": { "omitVariables": ["GREETING"] },
       "branch": "main",
       "category": "missing_env_var",
       "description": "GREETING is required at startup; .env.example provides the safe default hello."
@@ -311,9 +313,11 @@
       "requiredVariables": []
     },
     "breakage": {
+      "demo": true,
       "branch": "main",
       "category": "node_version",
-      "description": "Next.js 16 is pinned to Node 18, which it does not support."
+      "deployWith": { "omitVariables": ["RAILPACK_NODE_VERSION"] },
+      "description": "Next.js 16 is pinned to Node 18, which it does not support. The planner already picks a newer Node, so the runner removes that choice."
     }
   },
   {
@@ -327,6 +331,8 @@
       "requiredVariables": []
     },
     "breakage": {
+      "demo": true,
+      "deployWith": { "port": 3000 },
       "branch": "main",
       "category": "wrong_port",
       "description": "The server binds to 8080 even when Lift configures port 3000."
@@ -345,7 +351,8 @@
     "breakage": {
       "branch": "lyse/AI-05-broken-start-command",
       "category": "wrong_start_command",
-      "description": "The start script runs node server-missing.js, which is not in the repository."
+      "deployWith": { "startCommand": null },
+      "description": "The start script runs node server-missing.js, which is not in the repository. Deployed with the repository's own start script; Lift only proposes command changes."
     }
   },
   {
@@ -361,7 +368,8 @@
     "breakage": {
       "branch": "lyse/AI-05-broken-build-command",
       "category": "wrong_build_command",
-      "description": "The build script invokes the invalid Next.js command next builds."
+      "deployWith": { "buildCommand": null },
+      "description": "The build script invokes the invalid Next.js command next builds. Deployed with the repository's own build script; Lift only proposes command changes."
     }
   },
   {
@@ -399,7 +407,7 @@
   {
     "id": "broken-code-error-01",
     "repo": "Lift-platform/next-hello",
-    "ref": "1e8237a1db8808528299b75f3080b894219f5353",
+    "ref": "c806cb08e8ac529b4a28f20fe7f0d56d5e063880",
     "stack": "nextjs",
     "golden": {
       "services": [{ "type": "web", "port": 3000, "startCommand": null }],
@@ -425,13 +433,15 @@
     "breakage": {
       "branch": "lyse/AI-05-out-of-memory",
       "category": "out_of_memory",
-      "description": "The build script sets NODE_OPTIONS=--max-old-space-size=32, so next build and its workers run out of heap."
+      "expect": "propose",
+      "deployWith": { "buildCommand": null },
+      "description": "The build script sets NODE_OPTIONS=--max-old-space-size=32, so next build and its workers run out of heap. More service memory doesn't lift a heap cap in the script, so the fix is a build command, which Lift only proposes."
     }
   },
   {
     "id": "broken-healthcheck-timeout-01",
     "repo": "Lift-platform/next-hello",
-    "ref": "5e734c9f60ebf5b11c2629e86cb20b8f823bd080",
+    "ref": "98cf019dc3c59213a28faa362aa57855ff076d46",
     "stack": "nextjs",
     "golden": {
       "services": [{ "type": "web", "port": 3000, "startCommand": null }],
@@ -441,7 +451,7 @@
     "breakage": {
       "branch": "lyse/AI-05-healthcheck-timeout",
       "category": "healthcheck_timeout",
-      "description": "The homepage waits 90 seconds before responding to health checks."
+      "description": "The homepage waits 90 seconds before responding to health checks; a fast /health route exists for autofix to switch to."
     }
   }
 ]
