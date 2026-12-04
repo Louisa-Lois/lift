@@ -1,0 +1,47 @@
+{
+  "startedAt": "2026-12-04T02:36:34.531Z",
+  "mode": "broken-only",
+  "apiUrl": "http://localhost:3000/api/v1",
+  "counts": {
+    "healthyCases": 0,
+    "scored": 0,
+    "errors": 0,
+    "exactMatches": 0,
+    "planAccuracy": 0,
+    "brokenCases": 1,
+    "brokenPassed": 1,
+    "brokenErrors": 0,
+    "autofixSuccess": 1,
+    "medianAttempts": 1,
+    "demoFixed": 1,
+    "demoCases": 1,
+    "classificationAccuracy": 1
+  },
+  "results": [],
+  "broken": [
+    {
+      "id": "broken-missing-env-01",
+      "repo": "Lift-platform/lift-missing-var",
+      "ref": "8040713bec421edf06f16b95fb2075fd3e944e16",
+      "branch": "main",
+      "demo": true,
+      "expectedCategory": "missing_env_var",
+      "expectation": "fix",
+      "status": "passed",
+      "outcome": "active",
+      "attempts": 1,
+      "firstCategory": "missing_env_var",
+      "categoryCorrect": true,
+      "diagnoses": [
+        {
+          "deploymentId": "dep_sgevbmlftvmt27a2dw53l561",
+          "category": "missing_env_var",
+          "status": "fixed",
+          "summary": "The app exited at startup because GREETING is not set, and .env.example explicitly supplies the safe default 'hello', so set GREETING=hello and retry.",
+          "attempt": 1
+        }
+      ],
+      "seconds": 85
+    }
+  ]
+}

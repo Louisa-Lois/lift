@@ -41,12 +41,29 @@ export type Breakage = {
   demo?: boolean;
   /**
    * How to deploy it so the failure happens: a correct plan avoids some failures (the right
-   * port, a default variable), so the runner deploys with these instead.
+   * port, a default variable, a Node version, working commands), so the runner deploys with
+   * these instead. A `null` command means "use the repository's own script".
    */
-  deployWith?: { port?: number; omitVariables?: string[] };
+  deployWith?: {
+    port?: number;
+    startCommand?: string | null;
+    buildCommand?: string | null;
+    omitVariables?: string[];
+  };
+  /** Overrides the expectation the category implies (see `expectationFor`). */
+  expect?: Expectation;
 };
 
 type BrokenCase = RepoCase & { breakage: Breakage };
+
+/**
+ * - `fix`: the service goes live after one to three fixes autofix applies itself.
+ * - `propose`: autofix names the category and proposes a change Lift never applies by itself
+ *   (a build or start command, `allowedChange` in `@lift/shared`).
+ * - `hand_off`: a code problem; autofix names the category and changes nothing. Patch
+ *   proposals (AI-07) are not built yet, so `needs_human` and `proposed` both pass.
+ */
+export type Expectation = "fix" | "propose" | "hand_off";
 
 /** Failures autofix may only answer with a patch proposal (PRD 03, "Autofix", step 4). */
 export const PATCH_ONLY_CATEGORIES = new Set([
@@ -54,6 +71,15 @@ export const PATCH_ONLY_CATEGORIES = new Set([
   "missing_dependency",
   "lockfile_mismatch",
 ]);
+/** Failures whose fix is a command change, which Lift only ever proposes. */
+export const PROPOSE_ONLY_CATEGORIES = new Set(["wrong_start_command", "wrong_build_command"]);
+
+export function expectationFor(breakage: Pick<Breakage, "category" | "expect">): Expectation {
+  if (breakage.expect) return breakage.expect;
+  if (PATCH_ONLY_CATEGORIES.has(breakage.category)) return "hand_off";
+  if (PROPOSE_ONLY_CATEGORIES.has(breakage.category)) return "propose";
+  return "fix";
+}
 /** Fixes autofix may make in a chain of failures. */
 export const MAX_ATTEMPTS = 3;
 
@@ -64,11 +90,7 @@ export type BrokenResult = {
   branch: string;
   demo: boolean;
   expectedCategory: string;
-  /**
-   * `fix`: passes when the service goes live within three fixes. `propose`: passes when autofix
-   * names the right category and only proposes a patch.
-   */
-  expectation: "fix" | "propose";
+  expectation: Expectation;
   status: "passed" | "failed" | "error";
   outcome: ChainOutcome["outcome"] | null;
   attempts: number | null;
@@ -323,9 +345,7 @@ export async function deployBrokenCase(
 ): Promise<BrokenResult> {
   const started = Date.now();
   const { breakage } = testCase;
-  const expectation: BrokenResult["expectation"] = PATCH_ONLY_CATEGORIES.has(breakage.category)
-    ? "propose"
-    : "fix";
+  const expectation = expectationFor(breakage);
   const base = {
     id: testCase.id,
     repo: testCase.repo,
@@ -338,14 +358,14 @@ export async function deployBrokenCase(
   const seconds = () => Math.round((Date.now() - started) / 1000);
   let projectId: string | null = null;
   try {
-    const port = breakage.deployWith?.port;
+    const { omitVariables = [], ...settings } = breakage.deployWith ?? {};
     const deployed = await planAndApply(
       api,
       { repo: testCase.repo, branch: breakage.branch, ref: testCase.ref },
       {
         projectName: `eval-${testCase.id}-${Date.now().toString(36)}`.slice(0, 48),
-        ...(port ? { service: { port } } : {}),
-        omitKeys: breakage.deployWith?.omitVariables ?? [],
+        ...(Object.keys(settings).length > 0 ? { service: settings } : {}),
+        omitKeys: omitVariables,
       },
     );
     projectId = deployed.projectId;
@@ -355,10 +375,13 @@ export async function deployBrokenCase(
     });
     const first = chain.diagnoses[0];
     const categoryCorrect = first ? first.category === breakage.category : null;
+    const stoppedRight = chain.outcome === "failed" && categoryCorrect === true;
     const passed =
       expectation === "fix"
         ? chain.outcome === "active" && chain.attempts >= 1 && chain.attempts <= MAX_ATTEMPTS
-        : chain.outcome === "failed" && categoryCorrect === true && first?.status === "proposed";
+        : expectation === "propose"
+          ? stoppedRight && first?.status === "proposed"
+          : stoppedRight && chain.attempts === 0 && first?.status !== "fixed";
     return {
       ...base,
       status: passed ? "passed" : "failed",

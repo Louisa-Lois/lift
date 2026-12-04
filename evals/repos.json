@@ -316,7 +316,8 @@
       "demo": true,
       "branch": "main",
       "category": "node_version",
-      "description": "Next.js 16 is pinned to Node 18, which it does not support."
+      "deployWith": { "omitVariables": ["RAILPACK_NODE_VERSION"] },
+      "description": "Next.js 16 is pinned to Node 18, which it does not support. The planner already picks a newer Node, so the runner removes that choice."
     }
   },
   {
@@ -350,7 +351,8 @@
     "breakage": {
       "branch": "lyse/AI-05-broken-start-command",
       "category": "wrong_start_command",
-      "description": "The start script runs node server-missing.js, which is not in the repository."
+      "deployWith": { "startCommand": null },
+      "description": "The start script runs node server-missing.js, which is not in the repository. Deployed with the repository's own start script; Lift only proposes command changes."
     }
   },
   {
@@ -366,7 +368,8 @@
     "breakage": {
       "branch": "lyse/AI-05-broken-build-command",
       "category": "wrong_build_command",
-      "description": "The build script invokes the invalid Next.js command next builds."
+      "deployWith": { "buildCommand": null },
+      "description": "The build script invokes the invalid Next.js command next builds. Deployed with the repository's own build script; Lift only proposes command changes."
     }
   },
   {
@@ -430,7 +433,9 @@
     "breakage": {
       "branch": "lyse/AI-05-out-of-memory",
       "category": "out_of_memory",
-      "description": "The build script sets NODE_OPTIONS=--max-old-space-size=32, so next build and its workers run out of heap."
+      "expect": "propose",
+      "deployWith": { "buildCommand": null },
+      "description": "The build script sets NODE_OPTIONS=--max-old-space-size=32, so next build and its workers run out of heap. More service memory doesn't lift a heap cap in the script, so the fix is a build command, which Lift only proposes."
     }
   },
   {

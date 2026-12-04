@@ -1,0 +1,39 @@
+{
+  "startedAt": "2026-12-04T02:39:16.555Z",
+  "mode": "broken-only",
+  "apiUrl": "http://localhost:3000/api/v1",
+  "counts": {
+    "healthyCases": 0,
+    "scored": 0,
+    "errors": 0,
+    "exactMatches": 0,
+    "planAccuracy": 0,
+    "brokenCases": 1,
+    "brokenPassed": 0,
+    "brokenErrors": 0,
+    "autofixSuccess": 0,
+    "medianAttempts": null,
+    "demoFixed": 0,
+    "demoCases": 1,
+    "classificationAccuracy": 0
+  },
+  "results": [],
+  "broken": [
+    {
+      "id": "broken-node-version-01",
+      "repo": "Lift-platform/lift-broken-node",
+      "ref": "25191bd87c0e32dd6c813d6455139335440f57d6",
+      "branch": "main",
+      "demo": true,
+      "expectedCategory": "node_version",
+      "expectation": "fix",
+      "status": "failed",
+      "outcome": "active",
+      "attempts": 0,
+      "firstCategory": null,
+      "categoryCorrect": null,
+      "diagnoses": [],
+      "seconds": 56
+    }
+  ]
+}

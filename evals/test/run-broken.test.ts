@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
   deployments,
   diagnosis as fixtureDiagnosis,
@@ -7,7 +9,7 @@ import {
 } from "@lift/shared/fixtures";
 import { describe, expect, it } from "vitest";
 import { followChain, liftApi, PLACEHOLDER_VALUE } from "../lib/lift";
-import { deployBrokenCase, options, type RepoCase, summarizeBroken } from "../run";
+import { deployBrokenCase, expectationFor, options, type RepoCase, summarizeBroken } from "../run";
 
 const sha = "d".repeat(40);
 const base = "http://lift.test/api/v1";
@@ -214,15 +216,50 @@ describe("deployBrokenCase", () => {
     expect(result).toMatchObject({ status: "failed", categoryCorrect: false, outcome: "failed" });
   });
 
-  it("passes a patch-only failure that is classified right and only proposed", async () => {
+  it("hands off a code problem that is classified right, proposed or left to a person", async () => {
+    for (const status of ["proposed", "needs_human"] as const) {
+      const d1 = deployment(1, "failed");
+      const { api } = fakeApi(
+        [[d1]],
+        { [d1.id]: diagnosisFor(d1.id, status, 1, "code_error") },
+        planRoutes(),
+      );
+      const result = await deployBrokenCase(brokenCase({}, { category: "code_error" }), api);
+      expect(result).toMatchObject({ status: "passed", expectation: "hand_off" });
+    }
+  });
+
+  it("fails a code problem in the wrong category", async () => {
     const d1 = deployment(1, "failed");
     const { api } = fakeApi(
       [[d1]],
-      { [d1.id]: diagnosisFor(d1.id, "proposed", 1, "code_error") },
+      { [d1.id]: diagnosisFor(d1.id, "needs_human", 1, "unknown") },
       planRoutes(),
     );
-    const result = await deployBrokenCase(brokenCase({}, { category: "code_error" }), api);
-    expect(result).toMatchObject({ status: "passed", expectation: "propose" });
+    const result = await deployBrokenCase(brokenCase({}, { category: "lockfile_mismatch" }), api);
+    expect(result).toMatchObject({ status: "failed", expectation: "hand_off" });
+  });
+
+  it("passes a command failure only when the fix is proposed, deployed with the repo's script", async () => {
+    const d1 = deployment(1, "failed");
+    const routes = (status: "proposed" | "needs_human") =>
+      fakeApi(
+        [[d1]],
+        { [d1.id]: diagnosisFor(d1.id, status, 1, "wrong_start_command") },
+        planRoutes(),
+      );
+    const testCase = brokenCase(
+      {},
+      { category: "wrong_start_command", deployWith: { startCommand: null } },
+    );
+    const proposed = routes("proposed");
+    expect(await deployBrokenCase(testCase, proposed.api)).toMatchObject({
+      status: "passed",
+      expectation: "propose",
+    });
+    const apply = proposed.calls.find((call) => call.key.endsWith("/apply"));
+    expect(apply?.body).toMatchObject({ service: { startCommand: null } });
+    expect((await deployBrokenCase(testCase, routes("needs_human").api)).status).toBe("failed");
   });
 
   it("deletes omitted variables, redeploys, and follows the redeploy", async () => {
@@ -279,6 +316,24 @@ describe("deployBrokenCase", () => {
     );
     const result = await deployBrokenCase(brokenCase(), api);
     expect(result).toMatchObject({ status: "error", error: { detail: "network down" } });
+  });
+});
+
+describe("expectationFor", () => {
+  it("follows what Lift lets autofix apply, unless the case says otherwise", () => {
+    expect(expectationFor({ category: "wrong_port" })).toBe("fix");
+    expect(expectationFor({ category: "wrong_build_command" })).toBe("propose");
+    expect(expectationFor({ category: "missing_dependency" })).toBe("hand_off");
+    expect(expectationFor({ category: "out_of_memory", expect: "propose" })).toBe("propose");
+  });
+
+  it("expects every demo case in repos.json to be fixed", () => {
+    const cases = JSON.parse(
+      readFileSync(resolve(import.meta.dirname, "../repos.json"), "utf8"),
+    ) as RepoCase[];
+    const demo = cases.filter((c) => c.breakage?.demo);
+    expect(demo).toHaveLength(3);
+    for (const c of demo) if (c.breakage) expect(expectationFor(c.breakage)).toBe("fix");
   });
 });
 
