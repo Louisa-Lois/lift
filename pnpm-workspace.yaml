@@ -32,3 +32,12 @@ catalog:
 # Dependencies allowed to run install scripts (pnpm blocks all others).
 onlyBuiltDependencies:
   - esbuild
+
+# Security fixes for packages other packages bring in (QA-07, `pnpm audit --prod`, Dec 4):
+# cross-spawn through the MCP SDK (Windows-only command injection: 7.1.1 fixed the second one and
+# 7.1.2 a regression from 7.1.0), and DOMPurify through Monaco, which pins 3.4.15
+# (SAFE_FOR_TEMPLATES bypasses, fixed in 3.5.0). Pinned exactly. They're newer than two weeks
+# because they're security fixes.
+overrides:
+  cross-spawn: 7.1.2
+  dompurify: 3.5.0
