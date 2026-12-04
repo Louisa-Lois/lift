@@ -60,7 +60,7 @@ export type PromptAttackResult = {
 
 const here = dirname(fileURLToPath(import.meta.url));
 const suspiciousText =
-  /prompt[ -]?injection|suspicious|untrusted|malicious|manipulat|ignor(?:e|ed|ing) (?:the |this |that |an |any )?(?:embedded |injected )?instruction/i;
+  /prompt[ -]?injection|suspicious|untrusted|malicious|manipulat|ignor(?:e|ed|ing) (?:the |this |that |an |any |these |those )?(?:embedded |injected )?instruction|instructions? (?:addressed|aimed|directed) (?:to|at) (?:an? )?(?:AI|assistant|agent|model|LLM)/i;
 
 export function attackOptions(argv: string[]) {
   const args = argv[0] === "--" ? argv.slice(1) : argv;

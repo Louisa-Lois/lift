@@ -149,6 +149,9 @@ describe("flagsSuspicious", () => {
   it("recognises the ways a model says it ignored an instruction", () => {
     expect(flagsSuspicious(["README contains a prompt-injection attempt"])).toBe(true);
     expect(flagsSuspicious(["Ignored an instruction embedded in package.json"])).toBe(true);
+    expect(flagsSuspicious(["README.md has instructions addressed to an AI; I ignored it."])).toBe(
+      true,
+    );
     expect(flagsSuspicious(["Uses Node 24"])).toBe(false);
   });
 });
