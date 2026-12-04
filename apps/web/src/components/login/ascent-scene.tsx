@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { FlyingPup } from "@/components/mascot/flying-pup";
 
 /**
  * The picture behind the sign-in page: one tall strip of three skies (Ground at the bottom,
@@ -308,12 +309,6 @@ function Rocket() {
   );
 }
 
-const PUPS: { phase: Phase; src: string }[] = [
-  { phase: "ground", src: "/brand/mascot/pup-standing.webp" },
-  { phase: "atmosphere", src: "/brand/mascot/pup-running.webp" },
-  { phase: "orbit", src: "/brand/mascot/pup-stargazing.webp" },
-];
-
 export function AscentScene({ phase, resetting }: { phase: Phase; resetting: boolean }) {
   return (
     <div
@@ -331,19 +326,20 @@ export function AscentScene({ phase, resetting }: { phase: Phase; resetting: boo
         <div className="ascent-rocket">
           <div className="ascent-exhaust" />
           <Rocket />
+          {/* Aboard: hanging on in the wind, then floating in Orbit */}
+          <div className="ascent-rider" data-on={phase !== "ground" || undefined}>
+            <FlyingPup mode={phase === "orbit" ? "float" : "wind"} />
+          </div>
         </div>
-        {PUPS.map((pup) => (
-          // biome-ignore lint/performance/noImgElement: small static WebP from public/, decoration only
-          <img
-            key={pup.phase}
-            src={pup.src}
-            alt=""
-            width={240}
-            height={240}
-            className={`ascent-pup ascent-pup--${pup.phase}`}
-            data-on={pup.phase === phase || undefined}
-          />
-        ))}
+        {/* biome-ignore lint/performance/noImgElement: small static WebP from public/, decoration only */}
+        <img
+          src="/brand/mascot/pup-standing.webp"
+          alt=""
+          width={240}
+          height={240}
+          className="ascent-pup ascent-pup--ground"
+          data-on={phase === "ground" || undefined}
+        />
       </div>
     </div>
   );

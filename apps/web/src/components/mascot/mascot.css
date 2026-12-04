@@ -1,0 +1,155 @@
+/* The flying pup's motion. Pivots are in the drawing's own coordinates (viewBox 0 0 220 280). */
+
+.flying-pup {
+  overflow: visible;
+  /* A Cloud White sticker edge, like the pup's other poses */
+  filter: drop-shadow(1.5px 0 0 var(--lift-cloud-white))
+    drop-shadow(-1.5px 0 0 var(--lift-cloud-white)) drop-shadow(0 1.5px 0 var(--lift-cloud-white))
+    drop-shadow(0 -1.5px 0 var(--lift-cloud-white));
+}
+.flying-pup * {
+  transform-box: view-box;
+}
+
+.flying-pup-wind path {
+  stroke: var(--lift-frost);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 18 26;
+  opacity: 0.7;
+  animation: flying-pup-rush 0.45s linear infinite;
+}
+.flying-pup[data-mode="float"] .flying-pup-wind {
+  display: none;
+}
+
+/* Wind: hangs on and swings, ears and tail streaming down, legs kicking. */
+.flying-pup-body {
+  transform-origin: 110px 24px;
+  animation: flying-pup-swing 0.9s ease-in-out infinite alternate;
+}
+.flying-pup-ear--left {
+  transform-origin: 84px 62px;
+  animation: flying-pup-flap-left 0.16s ease-in-out infinite alternate;
+}
+.flying-pup-ear--right {
+  transform-origin: 116px 62px;
+  animation: flying-pup-flap-right 0.16s ease-in-out infinite alternate;
+}
+.flying-pup-tail {
+  transform-origin: 118px 196px;
+  animation: flying-pup-tail 0.22s ease-in-out infinite alternate;
+}
+.flying-pup-leg--left {
+  transform-origin: 88px 186px;
+  animation: flying-pup-kick 0.28s ease-in-out infinite alternate;
+}
+.flying-pup-leg--right {
+  transform-origin: 112px 188px;
+  animation: flying-pup-kick 0.28s ease-in-out -0.14s infinite alternate;
+}
+.flying-pup-tongue {
+  transform-origin: 100px 106px;
+  animation: flying-pup-tongue 0.14s ease-in-out infinite alternate;
+}
+
+/* Float: no air in Orbit, so the ears drift and everything slows down. */
+.flying-pup[data-mode="float"] .flying-pup-body {
+  animation: flying-pup-drift 3.6s ease-in-out infinite alternate;
+}
+.flying-pup[data-mode="float"] .flying-pup-ear--left {
+  animation: flying-pup-float-left 2.8s ease-in-out infinite alternate;
+}
+.flying-pup[data-mode="float"] .flying-pup-ear--right {
+  animation: flying-pup-float-right 2.8s ease-in-out infinite alternate;
+}
+.flying-pup[data-mode="float"] .flying-pup-tail,
+.flying-pup[data-mode="float"] .flying-pup-leg--left,
+.flying-pup[data-mode="float"] .flying-pup-leg--right {
+  animation-duration: 2.4s;
+}
+.flying-pup[data-mode="float"] .flying-pup-tongue {
+  animation: none;
+}
+
+@keyframes flying-pup-rush {
+  to {
+    stroke-dashoffset: -44;
+  }
+}
+@keyframes flying-pup-swing {
+  from {
+    transform: rotate(-5deg);
+  }
+  to {
+    transform: rotate(6deg);
+  }
+}
+@keyframes flying-pup-flap-left {
+  from {
+    transform: rotate(8deg) scaleY(1.05);
+  }
+  to {
+    transform: rotate(18deg) scaleY(1.22);
+  }
+}
+@keyframes flying-pup-flap-right {
+  from {
+    transform: rotate(-8deg) scaleY(1.05);
+  }
+  to {
+    transform: rotate(-18deg) scaleY(1.22);
+  }
+}
+@keyframes flying-pup-tail {
+  from {
+    transform: rotate(-10deg);
+  }
+  to {
+    transform: rotate(12deg);
+  }
+}
+@keyframes flying-pup-kick {
+  from {
+    transform: rotate(-9deg);
+  }
+  to {
+    transform: rotate(9deg);
+  }
+}
+@keyframes flying-pup-tongue {
+  to {
+    transform: scaleY(1.35) rotate(6deg);
+  }
+}
+@keyframes flying-pup-drift {
+  from {
+    transform: rotate(-8deg) translateY(0);
+  }
+  to {
+    transform: rotate(10deg) translateY(-6px);
+  }
+}
+@keyframes flying-pup-float-left {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(14deg);
+  }
+}
+@keyframes flying-pup-float-right {
+  from {
+    transform: rotate(4deg);
+  }
+  to {
+    transform: rotate(-14deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flying-pup,
+  .flying-pup * {
+    animation: none;
+  }
+}
