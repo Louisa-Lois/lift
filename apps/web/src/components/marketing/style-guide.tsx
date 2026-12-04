@@ -10,12 +10,14 @@ import {
   useRef,
   useState,
 } from "react";
+import { AtmosphereKit } from "@/components/marketing/style-guide-atmosphere";
 import {
   LogoAndRocket,
   MascotGallery,
   StyleGuideHero,
   ZoneVoices,
 } from "@/components/marketing/style-guide-brand";
+import { OrbitKit } from "@/components/marketing/style-guide-orbit";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -773,6 +775,22 @@ export function StyleGuide() {
           intro="Lift's mascot: a pup in a helmet too big for it. Every pose is cut out with no floor shadow, so it sits in any scene."
         >
           <MascotGallery />
+        </Section>
+
+        <Section
+          id="atmosphere"
+          title="The Atmosphere"
+          intro="Where Lift's AI lives: the sky behind the AI screens, the AI mark, and the pieces they share. Switch light and dark to see Day and Twilight."
+        >
+          <AtmosphereKit />
+        </Section>
+
+        <Section
+          id="orbit"
+          title="Orbit"
+          intro="Where apps go live: space behind deployments, logs and services, the live pulse, mission stats and the launch steps. Each piece names its type in brackets. Switch light and dark to see Nebula and Void."
+        >
+          <OrbitKit />
         </Section>
 
         <Section

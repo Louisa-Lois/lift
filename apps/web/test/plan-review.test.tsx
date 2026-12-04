@@ -95,6 +95,52 @@ describe("the plan review", () => {
     expect((approve() as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it("marks a setting you changed, and puts Lift's suggestion back", async () => {
+    renderReview();
+    await screen.findByText(plan.summary);
+    const port = screen.getByLabelText("Port") as HTMLInputElement;
+    fireEvent.change(port, { target: { value: "8080" } });
+    expect(screen.getByText("Changed by you")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Reset Port to Lift's suggestion" }));
+    expect(port.value).toBe("3000");
+    expect(screen.queryByText("Changed by you")).toBeNull();
+  });
+
+  it("fills your values from a pasted .env, and shows a secret on request", async () => {
+    renderReview();
+    await screen.findByText(plan.summary);
+    fireEvent.click(screen.getByRole("button", { name: "Paste a .env" }));
+    fireEvent.change(await screen.findByLabelText(".env text"), {
+      target: { value: "STRIPE_SECRET_KEY=sk_test_pasted\nUNRELATED=1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Fill them in" }));
+    await waitFor(() => expect(input("STRIPE_SECRET_KEY").value).toBe("sk_test_pasted"));
+    expect(input("STRIPE_SECRET_KEY").type).toBe("password");
+    fireEvent.click(screen.getByRole("button", { name: "Show STRIPE_SECRET_KEY" }));
+    expect(input("STRIPE_SECRET_KEY").type).toBe("text");
+    expect((approve() as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("never lets a pasted .env replace Lift's defaults, and counts only what it fills", async () => {
+    renderReview();
+    await screen.findByText(plan.summary);
+    const defaults = plan.variables.filter((variable) => variable.source === "default");
+    const before = Object.fromEntries(
+      defaults.map((variable) => [variable.key, input(variable.key).value]),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Paste a .env" }));
+    const text = [
+      "STRIPE_SECRET_KEY=sk_test_pasted",
+      "UNRELATED=1",
+      ...defaults.map((variable) => `${variable.key}=from-my-laptop`),
+    ].join("\n");
+    fireEvent.change(await screen.findByLabelText(".env text"), { target: { value: text } });
+    expect(screen.getByText("1 value to fill in")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Fill them in" }));
+    await waitFor(() => expect(input("STRIPE_SECRET_KEY").value).toBe("sk_test_pasted"));
+    for (const variable of defaults) expect(input(variable.key).value).toBe(before[variable.key]);
+  });
+
   it("adds the service to the project from ?project=", async () => {
     search = new URLSearchParams({ project: fixtures.project.id });
     renderReview();

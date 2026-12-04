@@ -1,10 +1,18 @@
 "use client";
 
 import type { Service } from "@lift/shared";
-import { CodeIcon, ExternalLinkIcon, GitBranchIcon, GitCommitHorizontalIcon } from "lucide-react";
+import {
+  BoxIcon,
+  CodeIcon,
+  ExternalLinkIcon,
+  GitBranchIcon,
+  GitCommitHorizontalIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { RestartServiceButton } from "@/components/deployment-actions";
+import { LiveDot } from "@/components/orbit/orbit-pieces";
+import { Space } from "@/components/orbit/space";
 import { ServiceDeployments } from "@/components/service-deployments";
 import { ServiceLogs } from "@/components/service-logs";
 import { ServiceSettingsTab } from "@/components/service-settings-tab";
@@ -56,13 +64,21 @@ export function ServicePanel({ services, canEdit }: { services: Service[]; canEd
     >
       <SheetContent
         side="right"
-        className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-3xl"
+        className="service-sheet zone-orbit overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-3xl"
       >
         {service ? (
           <>
-            <SheetHeader className="gap-1.5 pr-12">
-              <div className="flex items-center gap-2">
-                <SheetTitle className="truncate">{service.name}</SheetTitle>
+            <SheetHeader className="service-sheet-header gap-2 pr-12">
+              <Space planet={false} />
+              <div className="flex flex-wrap items-center gap-3">
+                <span
+                  className="node-mark"
+                  data-status={service.latestDeployment?.status}
+                  aria-hidden="true"
+                >
+                  <BoxIcon className="size-5" />
+                </span>
+                <SheetTitle className="zone-display truncate text-3xl">{service.name}</SheetTitle>
                 {service.latestDeployment ? (
                   <StatusBadge status={service.latestDeployment.status} />
                 ) : null}
@@ -82,10 +98,11 @@ export function ServicePanel({ services, canEdit }: { services: Service[]; canEd
                     href={service.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex w-fit items-center gap-1 font-mono text-xs hover:text-foreground"
+                    className="live-link flex w-fit items-center gap-1.5 font-mono text-sm"
                   >
+                    <LiveDot label="" />
                     {new URL(service.url).host}
-                    <ExternalLinkIcon className="size-3" aria-hidden="true" />
+                    <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
                   </a>
                 ) : (
                   <span className="font-mono text-xs">{new URL(service.url).host}</span>
@@ -116,13 +133,13 @@ export function ServicePanel({ services, canEdit }: { services: Service[]; canEd
               onValueChange={(value) => go({ service: service.id, tab: value as Tab })}
               className="px-4 pb-6"
             >
-              <TabsList>
+              <TabsList className="orbit-tabs">
                 <TabsTrigger value="deployments">Deployments</TabsTrigger>
                 <TabsTrigger value="variables">Variables</TabsTrigger>
                 <TabsTrigger value="logs">Logs</TabsTrigger>
                 <TabsTrigger value="settings">Settings</TabsTrigger>
               </TabsList>
-              <TabsContent value="deployments" className="mt-3 rounded-lg border">
+              <TabsContent value="deployments" className="pebble mt-3 overflow-hidden">
                 <ServiceDeployments service={service} canEdit={canEdit} />
               </TabsContent>
               <TabsContent value="variables" className="mt-3">

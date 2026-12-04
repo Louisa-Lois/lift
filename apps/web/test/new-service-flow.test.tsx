@@ -87,4 +87,23 @@ describe("Continue with AI", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(push).not.toHaveBeenCalled();
   });
+
+  it("waits with the thinking pup, and Cancel drops a plan that arrives late", async () => {
+    let finish: (plan: typeof fixtures.onboardingPlan) => void = () => {};
+    vi.mocked(api.plans.create).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    renderFlow();
+    await pickRepo();
+    fireEvent.click(continueWithAi());
+    expect(await screen.findByText(/Lift is reading next-hello/)).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Lift looks at:" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(await screen.findByRole("button", { name: "Continue with AI" })).toBeTruthy();
+    finish(fixtures.onboardingPlan);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(push).not.toHaveBeenCalled();
+  });
 });

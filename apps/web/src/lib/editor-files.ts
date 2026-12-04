@@ -1,4 +1,4 @@
-import { EDITOR_LIMITS, type EditorTree, PresenceUser } from "@lift/shared";
+import { EDITOR_LIMITS, type EditorTree, PRESENCE_COLORS, PresenceUser } from "@lift/shared";
 
 export type TreeFile = EditorTree["files"][number];
 
@@ -60,6 +60,8 @@ export type AwarenessState = { clientId: number; [key: string | number]: unknown
 export interface Person {
   user: PresenceUser;
   self: boolean;
+  /** They typed in the last couple of seconds. */
+  typing?: boolean;
 }
 
 /**
@@ -75,7 +77,12 @@ export function peopleIn(states: AwarenessState[], selfClientId: number): Person
   for (const state of ordered) {
     const parsed = PresenceUser.safeParse(state.user);
     if (!parsed.success || people.has(parsed.data.id)) continue;
-    people.set(parsed.data.id, { user: parsed.data, self: state.clientId === selfClientId });
+    const typingAt = typeof state.typingAt === "number" ? state.typingAt : 0;
+    people.set(parsed.data.id, {
+      user: parsed.data,
+      self: state.clientId === selfClientId,
+      ...(Date.now() - typingAt < 2500 ? { typing: true } : {}),
+    });
   }
   return [...people.values()];
 }
@@ -90,6 +97,16 @@ export function othersIn(
     const parsed = PresenceUser.safeParse(state.user);
     return parsed.success ? [{ clientId: state.clientId, user: parsed.data }] : [];
   });
+}
+
+/**
+ * A collaborator's colour from the brand kit. The API hands out one of ten fixed hexes per user
+ * (PRESENCE_COLORS); the dashboard paints with the kit instead, so each hex maps to one of the
+ * theme's eight --presence-N variables. Anything unknown gets the first.
+ */
+export function presenceVar(color: string): string {
+  const index = (PRESENCE_COLORS as readonly string[]).indexOf(color.toLowerCase());
+  return `var(--presence-${(Math.max(index, 0) % 8) + 1})`;
 }
 
 /** A CSS string: quotes and backslashes escaped, line breaks dropped. */
@@ -108,9 +125,9 @@ export function cursorCss(others: { clientId: number; user: PresenceUser }[]): s
   return others
     .map(({ clientId, user }) =>
       [
-        `.yRemoteSelection-${clientId} { background-color: ${user.color}40; }`,
-        `.yRemoteSelectionHead-${clientId} { border-color: ${user.color}; }`,
-        `.yRemoteSelectionHead-${clientId}::after { content: ${cssString(user.name)}; background-color: ${user.color}; }`,
+        `.yRemoteSelection-${clientId} { background-color: color-mix(in oklab, ${presenceVar(user.color)} 28%, transparent); }`,
+        `.yRemoteSelectionHead-${clientId} { border-color: ${presenceVar(user.color)}; }`,
+        `.yRemoteSelectionHead-${clientId}::after { content: ${cssString(user.name)}; background-color: ${presenceVar(user.color)}; }`,
       ].join("\n"),
     )
     .join("\n");

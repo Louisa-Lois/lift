@@ -3,6 +3,7 @@
 import { isLiftApiError } from "@lift/shared";
 import { ChevronRightIcon, LinkIcon, LockIcon, SearchIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { Pup } from "@/components/brand/pup";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,7 +21,18 @@ export type PickedRepo = {
 };
 
 const rowClass =
-  "flex w-full items-center gap-3 px-4 py-3 text-left outline-none transition-colors hover:bg-muted/50 focus-visible:bg-muted/50";
+  "group flex w-full items-center gap-3 px-4 py-3 text-left outline-none transition-colors hover:bg-accent/60 focus-visible:bg-accent/60";
+
+/** A repo's mark: its first letter on a soft blob, tinted by its name, so lists are scannable. */
+export function RepoMark({ name }: { name: string }) {
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) % 997;
+  return (
+    <span className="repo-mark" data-tint={(hash % 5) + 1} aria-hidden="true">
+      {name.charAt(0).toUpperCase()}
+    </span>
+  );
+}
 
 /** The first step of /new: search the repos you can access, or paste a GitHub URL. */
 export function RepoPicker({ onPick }: { onPick: (repo: PickedRepo) => void }) {
@@ -45,6 +57,7 @@ export function RepoPicker({ onPick }: { onPick: (repo: PickedRepo) => void }) {
       <ul aria-label="Loading repos" className="divide-y">
         {[0, 1, 2, 3, 4].map((row) => (
           <li key={row} className="flex items-center gap-3 px-4 py-3.5">
+            <Skeleton className="size-8 rounded-full" />
             <Skeleton className="h-4 w-56" />
             <Skeleton className="ml-auto h-3 w-12" />
           </li>
@@ -55,7 +68,8 @@ export function RepoPicker({ onPick }: { onPick: (repo: PickedRepo) => void }) {
     const error = repos.error;
     body = (
       <div role="alert" className="flex flex-col items-center gap-3 px-6 py-10 text-center">
-        <p className="font-medium">Couldn't load your repos</p>
+        <Pup pose="confused" className="w-24" />
+        <p className="zone-display text-xl">Couldn't load your repos</p>
         <p className="max-w-md text-muted-foreground">
           {isLiftApiError(error)
             ? error.detail || error.title
@@ -68,7 +82,7 @@ export function RepoPicker({ onPick }: { onPick: (repo: PickedRepo) => void }) {
     );
   } else {
     body = (
-      <ul aria-label="Repos" className="divide-y">
+      <ul aria-label="Repos" className="divide-y divide-border/60">
         {pasted && !listed ? (
           <li>
             <button
@@ -94,6 +108,7 @@ export function RepoPicker({ onPick }: { onPick: (repo: PickedRepo) => void }) {
         {list.map((repo) => (
           <li key={`${repo.owner}/${repo.name}`}>
             <button type="button" className={rowClass} onClick={() => onPick(repo)}>
+              <RepoMark name={repo.name} />
               <span className="min-w-0 flex-1 truncate">
                 <span className="text-muted-foreground">{repo.owner}/</span>
                 <span className="font-medium">{repo.name}</span>
@@ -111,14 +126,15 @@ export function RepoPicker({ onPick }: { onPick: (repo: PickedRepo) => void }) {
                 </span>
               ) : null}
               <ChevronRightIcon
-                className="size-4 shrink-0 text-muted-foreground"
+                className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
                 aria-hidden="true"
               />
             </button>
           </li>
         ))}
         {list.length === 0 && !pasted ? (
-          <li className="px-4 py-10 text-center text-muted-foreground">
+          <li className="flex flex-col items-center gap-2 px-4 py-10 text-center text-muted-foreground">
+            <Pup pose={query ? "looking" : "sleeping"} className="w-24" />
             {query ? `No repos match “${query}”.` : "No repos yet. Push one to GitHub first."}
           </li>
         ) : null}
@@ -130,7 +146,7 @@ export function RepoPicker({ onPick }: { onPick: (repo: PickedRepo) => void }) {
     <div className="flex flex-col gap-3">
       <div className="relative">
         <SearchIcon
-          className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+          className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground"
           aria-hidden="true"
         />
         <Input
@@ -139,7 +155,7 @@ export function RepoPicker({ onPick }: { onPick: (repo: PickedRepo) => void }) {
           onChange={(event) => setText(event.target.value)}
           placeholder="Search your repos, or paste a GitHub URL"
           aria-label="Search your repos, or paste a GitHub URL"
-          className="h-9 pl-8 [&::-webkit-search-cancel-button]:hidden"
+          className="h-12 rounded-full bg-card pl-10 text-base shadow-sm [&::-webkit-search-cancel-button]:hidden"
           autoComplete="off"
           spellCheck={false}
         />
@@ -147,7 +163,7 @@ export function RepoPicker({ onPick }: { onPick: (repo: PickedRepo) => void }) {
       <div
         // Dim the last results while typing settles and while the new ones load.
         aria-busy={repos.isFetching || query !== wanted}
-        className="overflow-hidden rounded-lg border transition-opacity aria-busy:opacity-70"
+        className="atmo-card overflow-hidden transition-opacity aria-busy:opacity-70"
       >
         {body}
       </div>

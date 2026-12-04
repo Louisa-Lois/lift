@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { AiMark } from "@/components/atmosphere/ai-mark";
 import { PulseDot } from "@/components/pulse-dot";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -97,8 +98,11 @@ export function ActivityFeed({ project }: { project: ProjectDetail }) {
   return (
     <section aria-labelledby="activity-heading" className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 id="activity-heading" className="font-medium text-muted-foreground text-sm">
-          Activity
+        <h2
+          id="activity-heading"
+          className="zone-label font-semibold text-muted-foreground text-xs"
+        >
+          Mission log
         </h2>
         <span className="flex items-center gap-1.5 text-muted-foreground text-xs">
           <PulseDot />
@@ -150,6 +154,11 @@ export function ActivityFeed({ project }: { project: ProjectDetail }) {
                       item.icon === "starting" && "motion-safe:animate-spin",
                     )}
                   />
+                  {event.actorType === "agent" ? (
+                    <span className="absolute -top-1.5 -right-1.5 rounded-full bg-card p-px">
+                      <AiMark className="size-3.5" />
+                    </span>
+                  ) : null}
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-0.5">
                   <p className="text-sm leading-snug">
