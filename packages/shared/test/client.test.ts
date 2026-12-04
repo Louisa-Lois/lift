@@ -141,6 +141,54 @@ const cases: Case[] = [
     returns: { data: [fx.events[0]], nextCursor: "2" },
   },
   {
+    name: "chat.approve",
+    call: (c) => c.chat.approve("act_aaaaaaaaaaaaaaaaaaaaaaaa"),
+    method: "POST",
+    path: "/agent/actions/act_aaaaaaaaaaaaaaaaaaaaaaaa/approve",
+    response: () =>
+      json(200, {
+        actionId: "act_aaaaaaaaaaaaaaaaaaaaaaaa",
+        tool: "restart",
+        summary: "Restart web",
+        status: "completed",
+        detail: "Restarting web.",
+        deploymentId: null,
+        expiresAt: "2026-12-04T07:00:00.000Z",
+      }),
+    returns: {
+      actionId: "act_aaaaaaaaaaaaaaaaaaaaaaaa",
+      tool: "restart",
+      summary: "Restart web",
+      status: "completed",
+      detail: "Restarting web.",
+      deploymentId: null,
+      expiresAt: "2026-12-04T07:00:00.000Z",
+    },
+  },
+  {
+    name: "chat.reject",
+    call: (c) => c.chat.reject("act_aaaaaaaaaaaaaaaaaaaaaaaa"),
+    method: "POST",
+    path: "/agent/actions/act_aaaaaaaaaaaaaaaaaaaaaaaa/reject",
+    response: () =>
+      json(200, {
+        actionId: "act_aaaaaaaaaaaaaaaaaaaaaaaa",
+        tool: "restart",
+        summary: "Restart web",
+        status: "rejected",
+        deploymentId: null,
+        expiresAt: "2026-12-04T07:00:00.000Z",
+      }),
+    returns: {
+      actionId: "act_aaaaaaaaaaaaaaaaaaaaaaaa",
+      tool: "restart",
+      summary: "Restart web",
+      status: "rejected",
+      deploymentId: null,
+      expiresAt: "2026-12-04T07:00:00.000Z",
+    },
+  },
+  {
     name: "chat.conversation",
     call: (c) => c.chat.conversation(fx.project.id),
     method: "GET",
@@ -515,10 +563,18 @@ describe("streams", () => {
   it("asks Lift with a POST and yields its answer: text, look-ups, then done, skipping unknown events", async () => {
     const session = "ags_aaaaaaaaaaaaaaaaaaaaaaaa";
     const chip = { id: "toolu_1", tool: "list_services", summary: "Listed the services" };
+    const card = {
+      actionId: "act_aaaaaaaaaaaaaaaaaaaaaaaa",
+      tool: "restart",
+      summary: "Restart web",
+      status: "proposed",
+      deploymentId: null,
+      expiresAt: "2026-12-04T07:00:00.000Z",
+    };
     const body = [
       ": connected\n\n",
       `event: tool_call\ndata: ${JSON.stringify({ ...chip, status: "running" })}\n\n`,
-      `event: approval_required\ndata: ${JSON.stringify({ actionId: "act_aaaaaaaaaaaaaaaaaaaaaaaa", summary: "x" })}\n\n`,
+      `event: approval_required\ndata: ${JSON.stringify(card)}\n\n`,
       `event: future_event\ndata: {}\n\n`,
       `event: text_delta\ndata: {"text":"Two "}\n\nevent: text_delta\ndata: {"te`,
       `xt":"services."}\n\n`,
@@ -534,6 +590,7 @@ describe("streams", () => {
 
     expect(events).toEqual([
       { event: "tool_call", data: { ...chip, status: "running" } },
+      { event: "approval_required", data: card },
       { event: "text_delta", data: { text: "Two " } },
       { event: "text_delta", data: { text: "services." } },
       { event: "done", data: { sessionId: session, messageId: null, outcome: "answered" } },

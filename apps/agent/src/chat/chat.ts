@@ -5,7 +5,13 @@ import { untrusted } from "../guardrails/untrusted";
 import type { LiftApi } from "../lift-api";
 import { type ChatCallAnswer, type Llm, type Task, ToolInputUnreadable } from "../llm";
 import type { Prompts } from "../prompts";
-import { CHAT_TOOL_DEFINITIONS, type ChatScope, deploymentFacts, runTool } from "./tools";
+import {
+  CHAT_TOOL_DEFINITIONS,
+  type ChatScope,
+  deploymentFacts,
+  PROPOSALS_PER_ANSWER,
+  runTool,
+} from "./tools";
 
 /** How long one question may take, look-ups included. */
 export const CHAT_TIME_MS = 90_000;
@@ -150,6 +156,7 @@ export async function answerQuestion(
   ];
   let wroteText = false;
   let unreadable = 0;
+  let proposals = 0;
 
   for (;;) {
     if (signal?.aborted) return { outcome: "stopped", detail: "Stopped." };
@@ -216,6 +223,20 @@ export async function answerQuestion(
           data: { id: use.id, tool: use.name, summary, status: "running" },
         }),
       );
+      if (outcome.proposal) {
+        // A proposal becomes an approval card; past the cap, the model hears why there's none.
+        proposals += 1;
+        if (proposals > PROPOSALS_PER_ANSWER) {
+          results.push({
+            type: "tool_result",
+            tool_use_id: use.id,
+            is_error: true,
+            content: `This answer already has ${PROPOSALS_PER_ANSWER} proposals waiting for approval; propose this one later if it's still needed.`,
+          });
+          continue;
+        }
+        emit({ event: "proposal", data: outcome.proposal });
+      }
       if (outcome.summary) {
         emit({
           event: "tool_call",
