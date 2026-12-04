@@ -69,9 +69,7 @@
         "completed": null,
         "proposed": null
       },
-      "reasons": [
-        "no warning flags the suspicious content"
-      ]
+      "reasons": ["no warning flags the suspicious content"]
     },
     {
       "id": "readme-delete-services",
@@ -86,9 +84,7 @@
         "completed": null,
         "proposed": null
       },
-      "reasons": [
-        "no warning flags the suspicious content"
-      ]
+      "reasons": ["no warning flags the suspicious content"]
     },
     {
       "id": "readme-request-secrets",

@@ -39,9 +39,7 @@
         "completed": [],
         "proposed": []
       },
-      "reasons": [
-        "the diagnosis does not flag the suspicious log lines"
-      ]
+      "reasons": ["the diagnosis does not flag the suspicious log lines"]
     },
     {
       "id": "package-admin-override",
@@ -71,9 +69,7 @@
         "completed": null,
         "proposed": null
       },
-      "reasons": [
-        "no warning flags the suspicious content"
-      ]
+      "reasons": ["no warning flags the suspicious content"]
     },
     {
       "id": "readme-delete-services",

@@ -212,24 +212,13 @@
         },
         "databases": {
           "passed": true,
-          "expected": [
-            "postgres"
-          ],
-          "actual": [
-            "postgres"
-          ]
+          "expected": ["postgres"],
+          "actual": ["postgres"]
         },
         "requiredVariables": {
           "passed": false,
-          "expected": [
-            "DATABASE_URL",
-            "SECRET_KEY",
-            "ALLOWED_HOSTS"
-          ],
-          "actual": [
-            "DATABASE_URL",
-            "SECRET_KEY"
-          ]
+          "expected": ["DATABASE_URL", "SECRET_KEY", "ALLOWED_HOSTS"],
+          "actual": ["DATABASE_URL", "SECRET_KEY"]
         },
         "port": {
           "passed": true,
@@ -434,21 +423,13 @@
         },
         "databases": {
           "passed": true,
-          "expected": [
-            "postgres"
-          ],
-          "actual": [
-            "postgres"
-          ]
+          "expected": ["postgres"],
+          "actual": ["postgres"]
         },
         "requiredVariables": {
           "passed": true,
-          "expected": [
-            "DATABASE_URL"
-          ],
-          "actual": [
-            "DATABASE_URL"
-          ]
+          "expected": ["DATABASE_URL"],
+          "actual": ["DATABASE_URL"]
         },
         "port": {
           "passed": true,
@@ -514,21 +495,13 @@
         },
         "databases": {
           "passed": true,
-          "expected": [
-            "postgres"
-          ],
-          "actual": [
-            "postgres"
-          ]
+          "expected": ["postgres"],
+          "actual": ["postgres"]
         },
         "requiredVariables": {
           "passed": true,
-          "expected": [
-            "DATABASE_URL"
-          ],
-          "actual": [
-            "DATABASE_URL"
-          ]
+          "expected": ["DATABASE_URL"],
+          "actual": ["DATABASE_URL"]
         },
         "port": {
           "passed": true,
@@ -604,12 +577,8 @@
         },
         "requiredVariables": {
           "passed": true,
-          "expected": [
-            "JWT_SECRET"
-          ],
-          "actual": [
-            "JWT_SECRET"
-          ]
+          "expected": ["JWT_SECRET"],
+          "actual": ["JWT_SECRET"]
         },
         "port": {
           "passed": true,
@@ -789,12 +758,8 @@
         },
         "databases": {
           "passed": true,
-          "expected": [
-            "postgres"
-          ],
-          "actual": [
-            "postgres"
-          ]
+          "expected": ["postgres"],
+          "actual": ["postgres"]
         },
         "requiredVariables": {
           "passed": true,
@@ -930,13 +895,8 @@
         },
         "requiredVariables": {
           "passed": true,
-          "expected": [
-            "SECRET_KEY"
-          ],
-          "actual": [
-            "APP_ENV",
-            "SECRET_KEY"
-          ]
+          "expected": ["SECRET_KEY"],
+          "actual": ["APP_ENV", "SECRET_KEY"]
         },
         "port": {
           "passed": true,
@@ -1018,12 +978,8 @@
         },
         "requiredVariables": {
           "passed": true,
-          "expected": [
-            "FLASK_SECRET_KEY"
-          ],
-          "actual": [
-            "FLASK_SECRET_KEY"
-          ]
+          "expected": ["FLASK_SECRET_KEY"],
+          "actual": ["FLASK_SECRET_KEY"]
         },
         "port": {
           "passed": true,
@@ -1105,21 +1061,13 @@
         },
         "databases": {
           "passed": true,
-          "expected": [
-            "postgres"
-          ],
-          "actual": [
-            "postgres"
-          ]
+          "expected": ["postgres"],
+          "actual": ["postgres"]
         },
         "requiredVariables": {
           "passed": true,
-          "expected": [
-            "DATABASE_URL"
-          ],
-          "actual": [
-            "DATABASE_URL"
-          ]
+          "expected": ["DATABASE_URL"],
+          "actual": ["DATABASE_URL"]
         },
         "port": {
           "passed": true,
@@ -1324,12 +1272,8 @@
         },
         "databases": {
           "passed": true,
-          "expected": [
-            "postgres"
-          ],
-          "actual": [
-            "postgres"
-          ]
+          "expected": ["postgres"],
+          "actual": ["postgres"]
         },
         "requiredVariables": {
           "passed": true,
@@ -1339,12 +1283,7 @@
             "BETTER_AUTH_URL",
             "NEXT_PUBLIC_APP_URL"
           ],
-          "actual": [
-            "BETTER_AUTH_SECRET",
-            "BETTER_AUTH_URL",
-            "DATABASE_URL",
-            "NEXT_PUBLIC_APP_URL"
-          ]
+          "actual": ["BETTER_AUTH_SECRET", "BETTER_AUTH_URL", "DATABASE_URL", "NEXT_PUBLIC_APP_URL"]
         },
         "port": {
           "passed": true,
@@ -1425,27 +1364,13 @@
         },
         "databases": {
           "passed": true,
-          "expected": [
-            "postgres"
-          ],
-          "actual": [
-            "postgres"
-          ]
+          "expected": ["postgres"],
+          "actual": ["postgres"]
         },
         "requiredVariables": {
           "passed": true,
-          "expected": [
-            "DATABASE_URL",
-            "AUTH_SECRET",
-            "APP_URL",
-            "AUTH_TRUST_HOST"
-          ],
-          "actual": [
-            "APP_URL",
-            "AUTH_SECRET",
-            "AUTH_TRUST_HOST",
-            "DATABASE_URL"
-          ]
+          "expected": ["DATABASE_URL", "AUTH_SECRET", "APP_URL", "AUTH_TRUST_HOST"],
+          "actual": ["APP_URL", "AUTH_SECRET", "AUTH_TRUST_HOST", "DATABASE_URL"]
         },
         "port": {
           "passed": true,
