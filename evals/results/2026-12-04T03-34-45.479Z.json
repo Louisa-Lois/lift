@@ -1,0 +1,47 @@
+{
+  "startedAt": "2026-12-04T03:34:45.479Z",
+  "mode": "broken-only",
+  "apiUrl": "http://localhost:3000/api/v1",
+  "counts": {
+    "healthyCases": 0,
+    "scored": 0,
+    "errors": 0,
+    "exactMatches": 0,
+    "planAccuracy": 0,
+    "brokenCases": 1,
+    "brokenPassed": 1,
+    "brokenErrors": 0,
+    "autofixSuccess": 0,
+    "medianAttempts": null,
+    "demoFixed": 0,
+    "demoCases": 0,
+    "classificationAccuracy": 1
+  },
+  "results": [],
+  "broken": [
+    {
+      "id": "broken-start-command-01",
+      "repo": "Lift-platform/next-hello",
+      "ref": "fac86e4dab553a253dd001d01f44a6dd0bbdefa2",
+      "branch": "lyse/AI-05-broken-start-command",
+      "demo": false,
+      "expectedCategory": "wrong_start_command",
+      "expectation": "propose",
+      "status": "passed",
+      "outcome": "failed",
+      "attempts": 0,
+      "firstCategory": "wrong_start_command",
+      "categoryCorrect": true,
+      "diagnoses": [
+        {
+          "deploymentId": "dep_v92p3tppc3ksq973fmw1py21",
+          "category": "wrong_start_command",
+          "status": "proposed",
+          "summary": "The repository's start script runs the nonexistent file server-missing.js, so the app crashes with MODULE_NOT_FOUND; override the start command with Next.js's standard `npm exec next start` on port 3000.",
+          "attempt": 1
+        }
+      ],
+      "seconds": 80
+    }
+  ]
+}
