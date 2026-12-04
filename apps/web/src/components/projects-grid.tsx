@@ -3,6 +3,7 @@
 import { LayoutGridIcon, ListIcon, PlusIcon, SearchIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { PageHero } from "@/components/brand/page-hero";
 import { EmptyState } from "@/components/empty-state";
 import { NewProjectDialog } from "@/components/new-project-dialog";
 import { ProjectCard } from "@/components/project-card";
@@ -62,25 +63,31 @@ export function ProjectsGrid() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="font-heading font-semibold text-2xl">Projects</h1>
-          {list.length > 0 ? (
-            <p className="text-muted-foreground text-sm">
+      <PageHero
+        kicker="Mission control"
+        title="Projects"
+        pup="stargazing"
+        description={
+          list.length > 0 ? (
+            <p>
               {plural(list.length, "project")} · {plural(services, "service")} ·{" "}
               {plural(databases, "database")}
             </p>
-          ) : null}
-        </div>
-        {list.length > 0
-          ? newProject(
-              <Button>
-                <PlusIcon aria-hidden="true" />
-                New project
-              </Button>,
-            )
-          : null}
-      </div>
+          ) : (
+            <p>Everything you've launched, and how it's flying.</p>
+          )
+        }
+        actions={
+          list.length > 0
+            ? newProject(
+                <Button size="lg" className="rounded-full">
+                  <PlusIcon aria-hidden="true" />
+                  New project
+                </Button>,
+              )
+            : null
+        }
+      />
       {projects.isPending ? (
         <div
           role="status"
@@ -93,6 +100,7 @@ export function ProjectsGrid() {
         </div>
       ) : projects.isError ? (
         <EmptyState
+          pup="failed"
           title="Couldn't load your projects"
           description="Check your connection and try again."
           action={
@@ -162,6 +170,7 @@ export function ProjectsGrid() {
           </div>
           {shown.length === 0 ? (
             <EmptyState
+              pup="confused"
               title={`No projects match “${search.trim()}”`}
               description="Search looks at the names of projects, services and databases."
               action={

@@ -1,7 +1,6 @@
 "use client";
 
 import type { ApiToken, TokenScope } from "@lift/shared";
-import { KeyRoundIcon } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
@@ -46,6 +45,7 @@ export function TokenTable() {
   if (tokens.isError) {
     return (
       <EmptyState
+        pup="failed"
         title="Couldn't load your tokens"
         description="Check your connection and try again."
         action={
@@ -59,7 +59,7 @@ export function TokenTable() {
   if (tokens.data.data.length === 0) {
     return (
       <EmptyState
-        icon={<KeyRoundIcon className="size-8" />}
+        pup="sleeping"
         title="No tokens yet"
         description="Create one to sign in the lift CLI, the MCP server or a script."
       />
@@ -67,7 +67,7 @@ export function TokenTable() {
   }
 
   return (
-    <div className="rounded-lg border">
+    <div className="overflow-hidden rounded-2xl border bg-card">
       <Table>
         <TableHeader>
           <TableRow>

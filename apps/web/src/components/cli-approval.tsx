@@ -4,6 +4,8 @@ import { isLiftApiError, StartCliLoginResponse } from "@lift/shared";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
+import "@/components/brand/brand.css";
+import { Pup } from "@/components/brand/pup";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { useCliLoginDecision } from "@/lib/hooks/use-cli-login";
@@ -12,7 +14,39 @@ const CliLoginCode = StartCliLoginResponse.shape.code;
 
 /** The page's one column: the question and every outcome share its width. */
 function Column({ children }: { children: ReactNode }) {
-  return <div className="mx-auto flex w-full max-w-md flex-col gap-6">{children}</div>;
+  return (
+    <div className="mx-auto flex w-full max-w-lg flex-col gap-6 py-4 md:py-10">{children}</div>
+  );
+}
+
+/** The code, one character per tile, so it's easy to check against the terminal. */
+function CodeTiles({ code }: { code: string }) {
+  const chars = Array.from(code, (char, position) => ({ char, position }));
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <p className="text-muted-foreground text-xs">Login code</p>
+      <span className="sr-only">{code}</span>
+      <div aria-hidden="true" className="flex items-center justify-center gap-1 sm:gap-1.5">
+        {chars.map(({ char, position }) =>
+          char === "-" ? (
+            <span
+              key={position}
+              className="w-3 text-center font-mono text-2xl text-muted-foreground"
+            >
+              –
+            </span>
+          ) : (
+            <span
+              key={position}
+              className="grid h-12 w-[min(2.5rem,8.5vw)] place-items-center rounded-lg border-2 border-primary/50 bg-background font-mono font-semibold text-xl sm:h-14 sm:w-10 sm:text-2xl"
+            >
+              {char}
+            </span>
+          ),
+        )}
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -27,6 +61,7 @@ export function CliApproval() {
     return (
       <Column>
         <EmptyState
+          pup="confused"
           title="This link has no login code"
           description="Run lift login again, and open the link it gives you."
         />
@@ -39,11 +74,12 @@ export function CliApproval() {
       <Column>
         {decision.data.status === "approved" ? (
           <EmptyState
+            pup="success"
             title="The CLI is signed in"
             description="You can close this tab and go back to your terminal."
           />
         ) : (
-          <EmptyState title="Denied" description="The CLI won't be signed in." />
+          <EmptyState pup="sleeping" title="Denied" description="The CLI won't be signed in." />
         )}
       </Column>
     );
@@ -54,7 +90,7 @@ export function CliApproval() {
   if (isLiftApiError(error) && (error.status === 404 || error.status === 409)) {
     return (
       <Column>
-        <EmptyState title="This code can't be used" description={error.detail} />
+        <EmptyState pup="failed" title="This code can't be used" description={error.detail} />
       </Column>
     );
   }
@@ -66,16 +102,25 @@ export function CliApproval() {
 
   return (
     <Column>
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading font-semibold text-xl">Sign in to the lift CLI?</h1>
-        <p className="text-muted-foreground text-sm">
-          Approve only if you just ran <code className="font-mono">lift login</code> and this code
-          matches the one in your terminal.
-        </p>
-      </div>
-      <div className="flex flex-col items-center gap-2 rounded-lg border bg-card px-4 py-6">
-        <span className="text-muted-foreground text-xs">Login code</span>
-        <span className="font-mono font-semibold text-3xl tracking-widest">{code}</span>
+      <div className="page-hero relative flex flex-col items-center gap-5 overflow-hidden rounded-3xl border px-5 pt-8 pb-7 text-center sm:px-8">
+        <div aria-hidden="true" className="page-hero-stars" />
+        <Pup pose="looking" className="relative w-28" />
+        <div className="relative flex flex-col gap-2">
+          <p className="font-mono text-primary text-xs">lift login</p>
+          <h1
+            className="text-3xl leading-tight"
+            style={{ fontFamily: "var(--zone-display-font)", fontWeight: "var(--heading-weight)" }}
+          >
+            Sign in to the lift CLI?
+          </h1>
+          <p className="text-muted-foreground text-sm">
+            Approve only if you just ran <code className="font-mono">lift login</code> and this code
+            matches the one in your terminal.
+          </p>
+        </div>
+        <div className="relative">
+          <CodeTiles code={code} />
+        </div>
       </div>
       <p className="text-muted-foreground text-sm">
         The CLI gets a token with full access to your account. You can revoke it in{" "}
@@ -89,8 +134,10 @@ export function CliApproval() {
           {failure}
         </p>
       ) : null}
-      <div className="flex gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row">
         <Button
+          size="lg"
+          className="h-11 flex-1 rounded-full"
           disabled={decision.isPending}
           onClick={() => decision.mutate({ code, approve: true })}
         >
@@ -98,6 +145,8 @@ export function CliApproval() {
         </Button>
         <Button
           variant="outline"
+          size="lg"
+          className="h-11 flex-1 rounded-full"
           disabled={decision.isPending}
           onClick={() => decision.mutate({ code, approve: false })}
         >
