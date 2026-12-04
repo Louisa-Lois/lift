@@ -36,3 +36,26 @@ export function StatusBadge({
     </Badge>
   );
 }
+
+/** Just the dot, for tight places (the sidebar, project cards); pulses while building or deploying. */
+export function StatusDot({
+  status,
+  className,
+}: {
+  status: DeploymentStatus | null;
+  className?: string;
+}) {
+  const style = status ? STATUS_STYLES[status] : null;
+  return (
+    <span
+      aria-hidden="true"
+      data-slot="status-dot"
+      className={cn(
+        "size-2 shrink-0 rounded-full",
+        style?.dot ?? "bg-muted-foreground/40",
+        style?.pulse && "motion-safe:animate-pulse",
+        className,
+      )}
+    />
+  );
+}

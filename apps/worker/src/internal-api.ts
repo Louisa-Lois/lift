@@ -6,6 +6,8 @@ import {
   type DeploymentStatusReportResponse,
   INTERNAL_BASE_PATH,
   INTERNAL_ROUTES,
+  type MetricsReport,
+  type MetricsReportResponse,
   type ProvisionContext,
   type RuntimeEnv,
 } from "@lift/shared";
@@ -102,6 +104,9 @@ export function createInternalApi(options: InternalApiOptions) {
       report: DatabaseStatusReport,
     ): Promise<DatabaseStatusReportResponse> =>
       call(INTERNAL_ROUTES.databaseStatus, databaseId, report),
+    /** INF-09: one CPU, memory and network sample per running app container. */
+    reportMetrics: (report: MetricsReport): Promise<MetricsReportResponse> =>
+      call(INTERNAL_ROUTES.metrics, "", report),
   };
 }
 

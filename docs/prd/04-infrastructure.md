@@ -182,7 +182,7 @@ Credits can pay the bill, but the budget counts spending before credits, so they
 ### By Nov 23 (everything works by hand)
 
 - [ ] **INF-08** Zero-downtime swap and removal of old containers
-- [ ] **INF-09** Runtime log shipping and the metrics loop
+- [x] **INF-09** Runtime log shipping and the metrics loop
 - [ ] **INF-10** Database provisioning and deprovisioning; project networks and service aliases
 - [x] **INF-11** Hardening checklist items 1 to 8
 - [ ] **INF-12** Reconciliation loop
@@ -194,7 +194,7 @@ Credits can pay the bill, but the budget counts spending before credits, so they
 - [ ] **INF-15** Backups, uptime monitor, disk alerts, runbook
 - [ ] **INF-16** Load check: 5 builds and 20 running apps at once on the demo-week instance
 - [ ] **INF-17** (cut list) CPU kill switch
-- [ ] **INF-18** (cut list) Custom-domain certificates by HTTP-01
+- [x] **INF-18** (cut list) Custom-domain certificates, by TLS-ALPN-01 rather than HTTP-01: the apps' Traefik has a `custom` resolver (`/letsencrypt/custom.json`), and a deployment's custom hostnames get their own router that names it
 - [ ] **INF-19** (cut list) gVisor runtime
 
 ### Acceptance tests

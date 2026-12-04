@@ -1,10 +1,14 @@
+import Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { CHAT_TOOL_DEFINITIONS } from "../src/chat/tools";
 import {
+  anthropicChatModel,
   anthropicModel,
   BudgetSpent,
   createLlm,
   JOBS,
+  type Job,
   MAX_CALLS_PER_TASK,
   newTask,
   TooManyCalls,
@@ -85,7 +89,51 @@ describe("asking the model", () => {
     expect(logged).not.toContain("hunter2");
     expect(logged).not.toContain("8080");
   });
+
+  it("logs why the provider refused a call, redacted, and passes the error on", async () => {
+    // A fake key, built at runtime like the other tests' tokens, so the secret scan stays quiet.
+    const key = `sk-ant-${"x".repeat(24)}`;
+    const fetch: typeof globalThis.fetch = async () =>
+      Response.json(
+        {
+          type: "error",
+          error: {
+            type: "invalid_request_error",
+            message: `To turn thinking off on this model, send "thinking": {"type": "between_tools"} instead of {"type": "disabled"}. ${key}`,
+          },
+        },
+        { status: 400, headers: { "request-id": "req_test" } },
+      );
+    const budget = memoryBudget();
+    const { log, lines } = capturingLogger();
+    const llm = createLlm({
+      model: anthropicModel("sk-test-not-a-key", { fetch }),
+      budget,
+      dailyBudget: 300_000,
+      log,
+    });
+    await expect(ask(llm)).rejects.toBeInstanceOf(Anthropic.BadRequestError);
+    const logged = lines.join("\n");
+    expect(logged).toContain('"msg":"model call failed"');
+    expect(logged).toContain('"status":400');
+    expect(logged).toContain('"requestId":"req_test"');
+    expect(logged).toContain("between_tools");
+    expect(logged).not.toContain(key);
+    expect(logged).not.toContain("hunter2");
+    expect(budget.totals.size).toBe(0);
+  });
 });
+
+/**
+ * When Anthropic accepts `thinking: {type: "disabled"}`, from its notes on each model: Sonnet 5.5
+ * and Opus 5.5 answer 400 at any effort, and Haiku 5.5 takes it at low, medium or high effort.
+ * A model missing here hasn't been checked, so disabled thinking on it fails the test.
+ */
+const DISABLED_THINKING_EFFORTS: Record<string, readonly string[]> = {
+  "claude-haiku-5-5": ["low", "medium", "high"],
+  "claude-sonnet-5-5": [],
+  "claude-opus-5-5": [],
+};
 
 describe("the Anthropic request", () => {
   function recordingFetch(response: object) {
@@ -146,6 +194,66 @@ describe("the Anthropic request", () => {
     });
   });
 
+  it("lets edits think adaptively at low effort, on Sonnet, which answers 400 to thinking off", async () => {
+    const { fetch, bodies } = recordingFetch({});
+    await anthropicModel("sk-test-not-a-key", { fetch })({
+      job: "edit",
+      system: "S",
+      turns: [{ role: "user", content: "Hi" }],
+      schema: Shape,
+      timeoutMs: 10_000,
+    });
+    expect(bodies[0]).toMatchObject({
+      model: "claude-sonnet-5-5",
+      output_config: { effort: "low" },
+    });
+    expect(bodies[0]).not.toHaveProperty("thinking");
+  });
+
+  it("sends every job a thinking setting its model accepts", async () => {
+    for (const job of Object.keys(JOBS) as Job[]) {
+      const { fetch, bodies } = recordingFetch({});
+      await anthropicModel("sk-test-not-a-key", { fetch })({
+        job,
+        system: "S",
+        turns: [{ role: "user", content: "Hi" }],
+        schema: Shape,
+        timeoutMs: 10_000,
+      });
+      const body = bodies[0] ?? {};
+      const thinking = (body.thinking as { type?: string } | undefined)?.type;
+      const effort = String((body.output_config as { effort?: string } | undefined)?.effort);
+      // A thinking budget ("enabled") is a 400 on every 5.5 model.
+      expect([undefined, "adaptive", "disabled"], job).toContain(thinking);
+      if (thinking === "disabled") {
+        const accepted = DISABLED_THINKING_EFFORTS[String(body.model)] ?? [];
+        expect(
+          accepted,
+          `${job}: ${String(body.model)} refuses thinking off at ${effort} effort`,
+        ).toContain(effort);
+      }
+      expect(body, job).not.toHaveProperty("temperature");
+      expect(body, job).not.toHaveProperty("tool_choice");
+    }
+  });
+
+  it("reads the answer from its text, after any thinking block", async () => {
+    const { fetch } = recordingFetch({
+      content: [
+        { type: "thinking", thinking: "", signature: "sig_test" },
+        { type: "text", text: '{"port":3000}' },
+      ],
+    });
+    const result = await anthropicModel("sk-test-not-a-key", { fetch })({
+      job: "edit",
+      system: "S",
+      turns: [{ role: "user", content: "Hi" }],
+      schema: Shape,
+      timeoutMs: 10_000,
+    });
+    expect(result).toMatchObject({ kind: "text", text: '{"port":3000}' });
+  });
+
   it("reports a refusal or a cut-off answer before reading any content", async () => {
     for (const [stop, kind] of [
       ["refusal", "refusal"],
@@ -161,5 +269,141 @@ describe("the Anthropic request", () => {
       });
       expect(result.kind).toBe(kind);
     }
+  });
+});
+
+describe("Ask Lift's Anthropic request", () => {
+  /** Answers like the Messages API's stream: a sentence, then a tool call, stopping to use it. */
+  function streamingFetch() {
+    const bodies: Record<string, unknown>[] = [];
+    const events: [string, object][] = [
+      [
+        "message_start",
+        {
+          type: "message_start",
+          message: {
+            id: "msg_test",
+            type: "message",
+            role: "assistant",
+            model: "claude-sonnet-5-5",
+            content: [],
+            stop_reason: null,
+            stop_sequence: null,
+            usage: { input_tokens: 900, output_tokens: 1, cache_read_input_tokens: 600 },
+          },
+        },
+      ],
+      [
+        "content_block_start",
+        { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+      ],
+      [
+        "content_block_delta",
+        { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "Let me " } },
+      ],
+      [
+        "content_block_delta",
+        { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "look." } },
+      ],
+      ["content_block_stop", { type: "content_block_stop", index: 0 }],
+      [
+        "content_block_start",
+        {
+          type: "content_block_start",
+          index: 1,
+          content_block: { type: "tool_use", id: "toolu_1", name: "list_services", input: {} },
+        },
+      ],
+      [
+        "content_block_delta",
+        {
+          type: "content_block_delta",
+          index: 1,
+          delta: { type: "input_json_delta", partial_json: "{}" },
+        },
+      ],
+      ["content_block_stop", { type: "content_block_stop", index: 1 }],
+      [
+        "message_delta",
+        {
+          type: "message_delta",
+          delta: { stop_reason: "tool_use", stop_sequence: null },
+          usage: { output_tokens: 40 },
+        },
+      ],
+      ["message_stop", { type: "message_stop" }],
+    ];
+    const fetch: typeof globalThis.fetch = async (_input, init) => {
+      bodies.push(JSON.parse(String(init?.body)));
+      const body = events
+        .map(([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+        .join("");
+      return new Response(body, { headers: { "content-type": "text/event-stream" } });
+    };
+    return { fetch, bodies };
+  }
+
+  const call = (
+    fetch: typeof globalThis.fetch,
+    toolChoice: "auto" | "none",
+    onText = (_: string) => {},
+  ) =>
+    anthropicChatModel("sk-test-not-a-key", { fetch })({
+      job: "chat",
+      system: "System text",
+      tools: CHAT_TOOL_DEFINITIONS,
+      messages: [{ role: "user", content: "Why did it fail?" }],
+      toolChoice,
+      timeoutMs: 10_000,
+      onText,
+    });
+
+  it("streams on Sonnet 5.5 at low effort, with no forced tool, no temperature and thinking left adaptive", async () => {
+    const { fetch, bodies } = streamingFetch();
+    await call(fetch, "auto");
+    const body = bodies[0] ?? {};
+    expect(body).toMatchObject({
+      model: "claude-sonnet-5-5",
+      stream: true,
+      output_config: { effort: "low" },
+      tool_choice: { type: "auto" },
+    });
+    expect(body).not.toHaveProperty("thinking");
+    expect(body).not.toHaveProperty("temperature");
+  });
+
+  it("caches the system prompt and tools, and the conversation's growing tail", async () => {
+    const { fetch, bodies } = streamingFetch();
+    await call(fetch, "auto");
+    const body = bodies[0] ?? {};
+    expect(body.system).toEqual([
+      { type: "text", text: "System text", cache_control: { type: "ephemeral" } },
+    ]);
+    expect(body.cache_control).toEqual({ type: "ephemeral" });
+    const tools = body.tools as { name: string; eager_input_streaming?: boolean }[];
+    expect(tools.map((tool) => tool.name)).toEqual(CHAT_TOOL_DEFINITIONS.map((tool) => tool.name));
+    expect(tools.every((tool) => tool.eager_input_streaming === true)).toBe(true);
+  });
+
+  it("switches tools off for the last step", async () => {
+    const { fetch, bodies } = streamingFetch();
+    await call(fetch, "none");
+    expect(bodies[0]?.tool_choice).toEqual({ type: "none" });
+  });
+
+  it("passes text on as it streams, and returns the whole step with its usage", async () => {
+    const { fetch } = streamingFetch();
+    const deltas: string[] = [];
+    const answer = await call(fetch, "auto", (text) => deltas.push(text));
+    expect(deltas).toEqual(["Let me ", "look."]);
+    expect(answer.stopReason).toBe("tool_use");
+    expect(answer.content.map((block) => block.type)).toEqual(["text", "tool_use"]);
+    expect(answer.content[1]).toMatchObject({ id: "toolu_1", name: "list_services", input: {} });
+    expect(answer.usage).toEqual({
+      inputTokens: 900,
+      outputTokens: 40,
+      cacheReadTokens: 600,
+      cacheWriteTokens: 0,
+    });
   });
 });

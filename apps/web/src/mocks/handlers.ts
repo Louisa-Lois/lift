@@ -1,20 +1,26 @@
 import {
   AddMemberBody,
+  type AgentMessage,
   API_BASE_PATH,
   type ApiToken,
   appHostname,
   appUrl,
+  type ChatAction,
+  type ChatToolCall,
   CreateDatabaseBody,
+  CreateDomainBody,
   CreatePlanBody,
   CreateProjectBody,
   CreateServiceBody,
   CreateTokenBody,
   type Deployment,
   type DeploymentDetail,
+  type Domain,
   EDITOR_LIMITS,
   EditorCommitBody,
   EditorDiscardBody,
   EditorSessionBody,
+  EditSuggestionBody,
   editorDocumentName,
   ID_PREFIXES,
   type LogEntry,
@@ -25,6 +31,7 @@ import {
   type ProjectDetail,
   type ProjectListItem,
   type ProjectMember,
+  SendAgentMessageBody,
   type Service,
   UpdateMemberBody,
   UpdateServiceBody,
@@ -33,6 +40,8 @@ import {
 } from "@lift/shared";
 import * as fixtures from "@lift/shared/fixtures";
 import { HttpResponse, http } from "msw";
+import { committedText } from "./editor-samples";
+import { mockMetrics, mockUsage } from "./metrics";
 
 const api = (path: string) => `${API_BASE_PATH}${path}`;
 const APPS_DOMAIN = "apps.localhost";
@@ -104,10 +113,17 @@ function slugFor(name: string): string {
 }
 
 function toListItem(project: ProjectDetail): ProjectListItem {
-  const { services, databases: _databases, ...base } = project;
+  const { services, databases, connections: _connections, ...base } = project;
   const deployed = services.flatMap((service) =>
     service.latestDeployment ? [service.latestDeployment.createdAt] : [],
   );
+  // The newest of the services' latest deployments, in full, for the card's footer.
+  const newest = services
+    .flatMap((service) => {
+      const full = service.latestDeployment && deployments.get(service.latestDeployment.id);
+      return full ? [full] : [];
+    })
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   return {
     ...base,
     services: services.map((service) => ({
@@ -116,6 +132,18 @@ function toListItem(project: ProjectDetail): ProjectListItem {
       status: service.latestDeployment?.status ?? null,
     })),
     lastDeployedAt: deployed.sort().at(-1) ?? null,
+    databases: databases.map(({ id, name, type, status }) => ({ id, name, type, status })),
+    latestDeployment: newest
+      ? {
+          id: newest.id,
+          serviceId: newest.serviceId,
+          status: newest.status,
+          trigger: newest.trigger,
+          commitSha: newest.commitSha,
+          commitMessage: newest.commitMessage,
+          createdAt: newest.createdAt,
+        }
+      : null,
   };
 }
 
@@ -203,14 +231,20 @@ const afterId = (id: string, after: string | null) => {
 
 /** Server-Sent Events from a script: `run` writes frames until it returns. */
 function eventStream(signal: AbortSignal, run: (send: (frame: string) => void) => Promise<void>) {
+  // The reader can cancel the body without the request's signal aborting; stop writing then too.
+  let open = true;
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
       const send = (frame: string) => {
-        if (!signal.aborted) controller.enqueue(encoder.encode(frame));
+        if (open && !signal.aborted) controller.enqueue(encoder.encode(frame));
       };
       send(": connected\n\n");
       await run(send);
-      if (!signal.aborted) controller.close();
+      if (open && !signal.aborted) controller.close();
+      open = false;
+    },
+    cancel() {
+      open = false;
     },
   });
   return new HttpResponse(body, {
@@ -228,7 +262,164 @@ const heartbeats = (signal: AbortSignal, send: (frame: string) => void) =>
     });
   });
 
+/** Ask Lift with mocks on: one conversation, kept in memory, and one scripted answer. */
+const askLift: {
+  sessionId: string | null;
+  messages: AgentMessage[];
+  actions: Map<string, ChatAction>;
+} = {
+  sessionId: null,
+  messages: [],
+  actions: new Map(),
+};
+
+/** The scripted answer's proposal: rolling web back to the deploy before the failed one. */
+function proposalCard(): ChatAction {
+  const first = fixtures.deploymentDetails[fixtures.fixtureIds.deployments.webFirst];
+  const sha = first?.commitSha.slice(0, 7) ?? "0000000";
+  return {
+    actionId: newId("act"),
+    tool: "rollback",
+    summary: `Roll web back to ${sha} (“${first?.commitMessage ?? "its first deploy"}”)`,
+    status: "proposed",
+    deploymentId: null,
+    expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+  };
+}
+
+/** A believable answer about the demo's failed web deploy, streamed like the real one. */
+function askLiftScript() {
+  const failed = fixtures.deploymentDetails[fixtures.fixtureIds.deployments.webFailed];
+  const sha = failed?.commitSha.slice(0, 7) ?? "0000000";
+  const tools: Omit<ChatToolCall, "status">[] = [
+    { id: newId("act"), tool: "get_deployment", summary: `Opened web's deploy ${sha}` },
+    {
+      id: newId("act"),
+      tool: "get_build_logs",
+      summary: `Read the build log of web's deploy ${sha}`,
+    },
+    { id: newId("act"), tool: "read_file", summary: "Read package.json" },
+  ];
+  const text = [
+    `web's deploy ${sha} failed because Next.js 16 needs Node 20.9 or later, but the build ran on Node 18.20.4 (line 17 of the build log).`,
+    "",
+    'The repo\'s `package.json` pins `"engines": { "node": "18.x" }`, so Railpack picked Node 18.',
+    "",
+    '- Change it to `">=20.9"`, commit and push; or open web\'s editor with Open editor and use Commit & deploy.',
+    "- Or set `RAILPACK_NODE_VERSION` to `22` in web's Variables tab, then Redeploy.",
+  ].join("\n");
+  return { tools, text };
+}
+
+/** Domains with mocks on: the demo's generated ones, and any added, in memory. */
+const domains: Domain[] = [...fixtures.domains];
+
 export const handlers = [
+  http.get(api("/services/:serviceId/domains"), ({ params }) =>
+    HttpResponse.json({
+      data: domains.filter((domain) => domain.serviceId === params.serviceId),
+      nextCursor: null,
+    }),
+  ),
+  http.post(api("/services/:serviceId/domains"), async ({ params, request }) => {
+    const body = CreateDomainBody.parse(await request.json());
+    if (domains.some((domain) => domain.hostname === body.hostname)) {
+      return problem(409, "conflict", "Conflict", `${body.hostname} is already in use on Lift.`);
+    }
+    const domain: Domain = {
+      id: newId("dom"),
+      serviceId: String(params.serviceId) as Domain["serviceId"],
+      hostname: body.hostname,
+      kind: "custom",
+      status: "pending",
+      verifiedAt: null,
+      createdAt: new Date().toISOString(),
+    };
+    domains.push(domain);
+    return HttpResponse.json(domain, { status: 201 });
+  }),
+  http.post(api("/domains/:domainId/verify"), ({ params }) => {
+    const domain = domains.find((candidate) => candidate.id === params.domainId);
+    if (!domain) return problem(404, "not_found", "Not found", "No such domain.");
+    domain.status = "active";
+    domain.verifiedAt = new Date().toISOString();
+    return HttpResponse.json(domain);
+  }),
+  http.delete(api("/domains/:domainId"), ({ params }) => {
+    const index = domains.findIndex((candidate) => candidate.id === params.domainId);
+    if (index === -1) return problem(404, "not_found", "Not found", "No such domain.");
+    domains.splice(index, 1);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post(api("/agent/actions/:actionId/:decision"), ({ params }) => {
+    const card = askLift.actions.get(String(params.actionId));
+    if (!card) return problem(404, "not_found", "Not found", "No such proposal.");
+    if (card.status !== "proposed") {
+      return problem(409, "conflict", "Conflict", `This proposal was already ${card.status}.`);
+    }
+    const decided: ChatAction =
+      params.decision === "approve"
+        ? {
+            ...card,
+            status: "completed",
+            detail: "Rolling back to the earlier deploy.",
+            deploymentId: fixtures.fixtureIds.deployments.webFirst,
+          }
+        : { ...card, status: "rejected" };
+    askLift.actions.set(card.actionId, decided);
+    for (const message of askLift.messages) {
+      message.actions = message.actions.map((action) =>
+        action.actionId === decided.actionId ? decided : action,
+      );
+    }
+    return HttpResponse.json(decided);
+  }),
+  http.get(api("/projects/:projectId/agent/messages"), () =>
+    HttpResponse.json({ sessionId: askLift.sessionId, messages: askLift.messages.slice(-20) }),
+  ),
+  http.post(api("/projects/:projectId/agent/messages"), async ({ request }) => {
+    const body = SendAgentMessageBody.parse(await request.json());
+    const sessionId = body.sessionId ?? newId("ags");
+    if (!body.sessionId) askLift.messages = [];
+    askLift.sessionId = sessionId;
+    const now = new Date().toISOString();
+    askLift.messages.push({
+      id: newId("msg"),
+      role: "user",
+      text: body.text,
+      tools: [],
+      actions: [],
+      createdAt: now,
+    });
+    const { tools, text } = askLiftScript();
+    return eventStream(request.signal, async (send) => {
+      const frame = (event: string, data: unknown) =>
+        send(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      for (const tool of tools) {
+        frame("tool_call", { ...tool, status: "running" });
+        await pause(500);
+        frame("tool_call", { ...tool, status: "done" });
+      }
+      for (const word of text.match(/\S+\s*/g) ?? []) {
+        if (request.signal.aborted) return;
+        frame("text_delta", { text: word });
+        await pause(25);
+      }
+      const card = proposalCard();
+      askLift.actions.set(card.actionId, card);
+      frame("approval_required", card);
+      const message: AgentMessage = {
+        id: newId("msg"),
+        role: "assistant",
+        text,
+        tools: tools.map((tool) => ({ ...tool, status: "done" as const })),
+        actions: [card],
+        createdAt: new Date().toISOString(),
+      };
+      askLift.messages.push(message);
+      frame("done", { sessionId, messageId: message.id, outcome: "answered" });
+    });
+  }),
   http.get(api("/health"), () => HttpResponse.json({ status: "ok" })),
   http.get(api("/me"), () => HttpResponse.json(fixtures.me)),
   http.post(api("/auth/logout"), () => new HttpResponse(null, { status: 204 })),
@@ -262,6 +453,33 @@ export const handlers = [
     return project
       ? HttpResponse.json(project)
       : problem(404, "not_found", "Not found", "No project with that ID, or you aren't a member.");
+  }),
+  http.patch(api("/projects/:projectId"), async ({ params, request }) => {
+    const project = projects.find((candidate) => candidate.id === params.projectId);
+    if (!project) {
+      return problem(
+        404,
+        "not_found",
+        "Not found",
+        "No project with that ID, or you aren't a member.",
+      );
+    }
+    const body = (await request.json()) as { name: string };
+    project.name = body.name.trim();
+    return HttpResponse.json(project);
+  }),
+  http.delete(api("/projects/:projectId"), ({ params }) => {
+    const index = projects.findIndex((candidate) => candidate.id === params.projectId);
+    if (index === -1) {
+      return problem(
+        404,
+        "not_found",
+        "Not found",
+        "No project with that ID, or you aren't a member.",
+      );
+    }
+    projects.splice(index, 1);
+    return new HttpResponse(null, { status: 204 });
   }),
   http.post(api("/projects/:projectId/services"), async ({ params, request }) => {
     const project = projects.find((candidate) => candidate.id === params.projectId);
@@ -426,6 +644,17 @@ export const handlers = [
     );
     return HttpResponse.json(fixtures.page(matches.slice(0, limit)));
   }),
+  // The editor's gutter compares each open file with what GitHub has (editor-samples.ts).
+  http.get(api("/github/repos/:owner/:repo/contents"), ({ request }) => {
+    const path = new URL(request.url).searchParams.get("path") ?? "";
+    const content = committedText(path);
+    return HttpResponse.json({
+      path,
+      sha: fixtures.editorTree.sha,
+      size: content.length,
+      content,
+    });
+  }),
   http.get(api("/github/repos/:owner/:repo/branches"), ({ params }) => {
     const branches = fixtures.githubBranches[`${params.owner}/${params.repo}`];
     return branches
@@ -569,15 +798,24 @@ export const handlers = [
       documentName: editorDocumentName(String(params.serviceId), path),
     });
   }),
-  // BE-18: two drafts; a commit "deploys" as the demo API's active deployment.
+  // BE-18: two drafts; a commit starts a mock deployment that builds, then goes live.
   http.get(api("/services/:serviceId/editor/changes"), () =>
     HttpResponse.json(fixtures.page(fixtures.editorChanges)),
   ),
-  http.post(api("/services/:serviceId/editor/commit"), async ({ request }) => {
-    EditorCommitBody.parse(await request.json());
+  http.post(api("/services/:serviceId/editor/commit"), async ({ params, request }) => {
+    const body = EditorCommitBody.parse(await request.json());
+    const service = findService(String(params.serviceId));
+    const commitSha = "c0ffee0".padEnd(40, "0");
+    // A new deployment that builds while its log replays, so the editor's lift-off has one to watch.
+    const deployment = service ? startDeployment(service) : null;
+    if (deployment) {
+      deployment.trigger = "editor";
+      deployment.commitSha = commitSha;
+      deployment.commitMessage = body.message;
+    }
     return HttpResponse.json({
-      commitSha: "c0ffee0".padEnd(40, "0"),
-      deploymentId: fixtures.services.api.activeDeploymentId,
+      commitSha,
+      deploymentId: deployment?.id ?? fixtures.services.api.activeDeploymentId,
     });
   }),
   http.post(api("/services/:serviceId/editor/discard"), async ({ request }) => {
@@ -617,6 +855,31 @@ export const handlers = [
       }
       send(`event: end\ndata: ${JSON.stringify({ status })}\n\n`);
     });
+  }),
+  // "Edit with AI": a canned suggestion after a moment, so the dialog works without a model.
+  http.post(api("/services/:serviceId/editor/suggestions"), async ({ request }) => {
+    const body = EditSuggestionBody.parse(await request.json());
+    await pause(1_200);
+    const ending = body.selection.endsWith("\n") ? "\n" : "";
+    return HttpResponse.json({
+      replacement: `// ${body.instruction}\n${body.selection.replace(/\n$/, "")}${ending}`,
+      summary: "A mock suggestion: the instruction, added above the code as a comment.",
+    });
+  }),
+  // BE-13: made-up but steady metrics for running services, and the week's usage from them.
+  http.get(api("/services/:serviceId/metrics"), ({ params, request }) => {
+    const service = findService(String(params.serviceId));
+    if (!service) return problem(404, "not_found", "Not found", "No service with that ID.");
+    const asked = new URL(request.url).searchParams.get("window");
+    const window = asked === "6h" || asked === "24h" ? asked : "1h";
+    const points = service.activeDeploymentId ? mockMetrics(service.id, window) : [];
+    return HttpResponse.json({ serviceId: service.id, window, points });
+  }),
+  http.get(api("/projects/:projectId/usage"), ({ params }) => {
+    const project = projects.find((candidate) => candidate.id === params.projectId);
+    return project
+      ? HttpResponse.json(mockUsage(project.id, project.services))
+      : problem(404, "not_found", "Not found", "No project with that ID, or you aren't a member.");
   }),
   // BE-12: what the demo's apps printed, and a new request line every two seconds while you watch.
   http.get(api("/services/:serviceId/logs"), ({ params, request }) => {
@@ -735,6 +998,12 @@ export const handlers = [
       { status: 201 },
     );
   }),
+  // The demo project's history (fixtures.events); a project made in mock mode has none yet.
+  http.get(api("/projects/:projectId/events"), ({ params }) =>
+    HttpResponse.json(
+      fixtures.page(fixtures.events.filter((event) => event.projectId === params.projectId)),
+    ),
+  ),
   // Nothing happens on its own in mock mode, so the project stream only sends heartbeats.
   http.get(api("/projects/:projectId/events/stream"), ({ request }) =>
     eventStream(request.signal, (send) => heartbeats(request.signal, send)),

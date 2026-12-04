@@ -84,6 +84,7 @@ export function RollbackDialog({
         </>
       }
       confirmLabel="Roll back"
+      pup="looking"
       pendingLabel="Rolling back…"
       onConfirm={async () => {
         const created = await attempt(() => rollback.mutateAsync(deployment.id));
@@ -107,6 +108,7 @@ export function CancelDeploymentButton({ deployment }: { deployment: Deployment 
       title="Cancel this deployment?"
       description={<p>The build stops, and what's live now keeps running.</p>}
       confirmLabel="Cancel deployment"
+      pup="back"
       dismissLabel="Keep it"
       pendingLabel="Canceling…"
       destructive
@@ -132,6 +134,7 @@ export function RedeployButton({ deployment }: { deployment: Deployment }) {
         <p>Lift builds this commit again and deploys it with today's variables and settings.</p>
       }
       confirmLabel="Redeploy"
+      pup="running"
       pendingLabel="Starting…"
       onConfirm={async () => {
         const created = await attempt(() => redeploy.mutateAsync(deployment));
@@ -168,6 +171,7 @@ export function RestartServiceButton({
         </p>
       }
       confirmLabel="Restart"
+      pup="building"
       pendingLabel="Restarting…"
       onConfirm={async () => {
         await attempt(() => restart.mutateAsync(serviceId));

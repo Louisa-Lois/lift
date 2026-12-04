@@ -13,7 +13,7 @@ The MCP server that lets coding agents (Claude Code, Cursor, Codex) deploy and d
 | `create_project_from_repo` | Two steps: plans a GitHub repo and returns the plan, then applies it only when called again with `confirm: true` and that `planId` |
 | `deploy` | Builds and deploys a service from its branch head, or from one commit |
 | `get_deployment_status` | Status and timeline; the live URL once active; the assistant's diagnosis if it failed. `waitSeconds` (up to 50) waits for it to finish |
-| `get_logs` | The last lines of a deployment's build and start-up log |
+| `get_logs` | A deployment's build and start-up log, or what a service's running app printed: each line with its time, searchable, with a link to its Logs tab |
 | `set_env` | Sets or removes a service's variables (applied on the next deploy); never returns a value |
 | `add_database` | Adds Postgres to a project; its services get `DATABASE_URL` once it's ready |
 | `rollback` | Puts an earlier deployment back live, without building |

@@ -49,14 +49,17 @@ export function DatabaseCard({
   return (
     <li
       data-canvas-node={database.id}
-      className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border bg-card px-4 py-3"
+      data-status={database.status}
+      className="orbit-node pebble flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3"
     >
       {/* Wide enough to read before the buttons share its row; in a narrow column they wrap below. */}
       <div className="flex min-w-0 flex-1 basis-60 items-center gap-3">
-        <DatabaseIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <span className="node-mark node-mark--db" aria-hidden="true">
+          <DatabaseIcon className="size-5" />
+        </span>
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex items-center gap-2">
-            <span className="truncate font-medium">{database.name}</span>
+            <span className="zone-display truncate text-lg">{database.name}</span>
             <Badge variant="outline" data-status={database.status} className="gap-1.5 font-normal">
               <span
                 aria-hidden="true"

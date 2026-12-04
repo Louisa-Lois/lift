@@ -3,6 +3,7 @@
 import type { EditorChange } from "@lift/shared";
 import { Undo2Icon } from "lucide-react";
 import { toast } from "sonner";
+import { Pup } from "@/components/brand/pup";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { fileName } from "@/lib/editor-files";
@@ -20,28 +21,32 @@ export function ChangesRail({
   active,
   canEdit,
   onOpen,
+  stats = {},
 }: {
   serviceId: string;
   changes: EditorChange[];
   active: string | null;
   canEdit: boolean;
   onOpen: (path: string) => void;
+  /** Lines added and removed, for files the editor has compared with GitHub. */
+  stats?: Record<string, { plus: number; minus: number }>;
 }) {
   const discard = useDiscardChanges(serviceId);
   return (
-    <aside aria-label="Changes" className="flex w-64 shrink-0 flex-col border-l">
-      <h2 className="border-b px-3 py-2 font-medium text-sm">Changes ({changes.length})</h2>
+    <section aria-label="Changes" className="flex min-h-0 flex-1 flex-col">
       {changes.length === 0 ? (
-        <p className="p-3 text-muted-foreground text-xs">
-          Nothing to commit. Edits show here as you type.
-        </p>
+        <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
+          <Pup pose="sleeping" className="w-20" />
+          <p className="font-heading font-medium text-sm">Nothing to commit</p>
+          <p className="text-muted-foreground text-xs">Edits show here as you type.</p>
+        </div>
       ) : (
-        <ul className="overflow-y-auto py-1">
+        <ul className="overflow-y-auto px-1 py-1">
           {changes.map((change) => (
             <li
               key={change.path}
               className={cn(
-                "group flex items-center gap-1 pr-1 hover:bg-muted",
+                "group flex items-center gap-1 rounded-lg pr-1 hover:bg-muted",
                 active === change.path && "bg-muted",
               )}
             >
@@ -51,7 +56,15 @@ export function ChangesRail({
                 onClick={() => onOpen(change.path)}
                 className="flex min-w-0 flex-1 flex-col px-3 py-1.5 text-left"
               >
-                <span className="truncate font-mono text-xs">{fileName(change.path)}</span>
+                <span className="flex items-center gap-2">
+                  <span className="truncate font-mono text-xs">{fileName(change.path)}</span>
+                  {stats[change.path] ? (
+                    <span className="ml-auto shrink-0 font-mono text-[0.65rem]">
+                      <span className="text-(--status-active)">+{stats[change.path]?.plus}</span>{" "}
+                      <span className="text-(--status-failed)">−{stats[change.path]?.minus}</span>
+                    </span>
+                  ) : null}
+                </span>
                 {change.path.includes("/") ? (
                   <span className="truncate text-muted-foreground text-xs">
                     {change.path.slice(0, change.path.lastIndexOf("/"))}
@@ -85,6 +98,6 @@ export function ChangesRail({
           ))}
         </ul>
       )}
-    </aside>
+    </section>
   );
 }

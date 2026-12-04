@@ -351,6 +351,67 @@ describe("get_logs", () => {
     expect(result.lines).toEqual(["[build] npm ci", "[build] Error: boom"]);
     expect(result.note).toMatch(/data/i);
   });
+
+  it("reads what a running app printed, with times, searched, and links its Logs tab", async () => {
+    const api = fakeApi({
+      [`GET /services/${ids.services.web}/logs`]: {
+        data: [
+          {
+            id: "1-0",
+            ts: "2026-12-01T10:00:00.000Z",
+            stream: "runtime",
+            line: "GET / 500 in 9ms",
+          },
+          {
+            id: "2-0",
+            ts: "2026-12-01T10:00:01.000Z",
+            stream: "runtime",
+            line: "Error: ECONNREFUSED",
+          },
+        ],
+      },
+      [`GET /services/${ids.services.web}`]: services.web,
+    });
+    const client = await connect(api);
+    const result = await json(client, "get_logs", {
+      serviceId: ids.services.web,
+      search: "error",
+      tail: 20,
+    });
+    const logs = api.calls.find((call) => call.path.endsWith("/logs"));
+    expect(Object.fromEntries(new URLSearchParams(logs?.search))).toEqual({
+      q: "error",
+      limit: "20",
+    });
+    expect(result.lines).toEqual([
+      "2026-12-01T10:00:00.000Z GET / 500 in 9ms",
+      "2026-12-01T10:00:01.000Z Error: ECONNREFUSED",
+    ]);
+    expect(result.dashboardUrl).toBe(
+      `${APP}/p/${services.web.projectId}?service=${ids.services.web}&tab=logs`,
+    );
+    expect(result.note).toMatch(/data/i);
+  });
+
+  it("takes one of a deployment or a service, and searches services only", async () => {
+    const api = fakeApi({});
+    const client = await connect(api);
+    for (const args of [
+      {},
+      { deploymentId: ids.deployments.webFailed, serviceId: ids.services.web },
+    ]) {
+      const result = await call(client, "get_logs", args);
+      expect(result.isError).toBe(true);
+      expect(result.text).toMatch(/deploymentId.*serviceId/);
+    }
+    const searched = await call(client, "get_logs", {
+      deploymentId: ids.deployments.webFailed,
+      search: "boom",
+    });
+    expect(searched.isError).toBe(true);
+    expect(searched.text).toMatch(/serviceId only/);
+    expect(api.calls).toHaveLength(0);
+  });
 });
 
 describe("set_env", () => {

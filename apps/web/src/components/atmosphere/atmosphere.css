@@ -1,0 +1,757 @@
+/*
+ * The Atmosphere (UI-03): where Lift's AI lives. The sky, the AI mark and the pieces every AI
+ * screen shares. Day in light mode, Twilight in dark. Every colour is a brand-kit variable.
+ */
+
+/* ── The AI mark's colours, wherever it appears ───────────────────────────── */
+:root {
+  --ai-mark-from: var(--lift-electric-cyan);
+  --ai-mark-to: var(--lift-twilight-violet);
+}
+.dark {
+  --ai-mark-to: var(--lift-moonlit-lilac);
+}
+
+/* ── The sky ──────────────────────────────────────────────────────────────── */
+.zone-atmosphere {
+  --sky-top: var(--lift-sky-blue);
+  --sky-mid: var(--lift-icy-aqua);
+  --sky-bottom: var(--lift-frost);
+  --sky-glow: var(--lift-starlight-gold);
+  --sky-cloud-top: var(--lift-cloud-white);
+  --sky-cloud-mid: var(--lift-frost);
+  --sky-cloud-belly: var(--lift-sky-wash);
+  --sky-cloud-shadow: color-mix(in oklab, var(--lift-iced-denim) 22%, transparent);
+  --sky-cloud-opacity: 0.95;
+  --sky-stars: 0;
+}
+.dark .zone-atmosphere,
+.zone-atmosphere.dark {
+  --sky-top: var(--lift-deep-azure);
+  --sky-mid: var(--lift-prussian-blue);
+  --sky-bottom: var(--lift-shadow-grey);
+  --sky-glow: var(--lift-moonlit-lilac);
+  --sky-cloud-top: var(--lift-moonlit-lilac);
+  --sky-cloud-mid: var(--lift-atmospheric-blue);
+  --sky-cloud-belly: var(--lift-prussian-blue);
+  --sky-cloud-shadow: color-mix(in oklab, var(--lift-deep-space) 30%, transparent);
+  --sky-cloud-opacity: 0.45;
+  --sky-stars: 1;
+}
+
+.sky {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    var(--sky-top) 0%,
+    var(--sky-mid) 42%,
+    var(--sky-bottom) 100%
+  );
+}
+/* The light: a low sun by day, the moon's lilac haze at twilight */
+.sky-sun {
+  position: absolute;
+  top: -12rem;
+  right: -6rem;
+  width: 34rem;
+  height: 34rem;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in oklab, var(--sky-glow) 55%, transparent) 0%,
+    color-mix(in oklab, var(--sky-glow) 18%, transparent) 40%,
+    transparent 70%
+  );
+}
+.sky-stars {
+  position: absolute;
+  inset: 0 0 45% 0;
+  opacity: var(--sky-stars);
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 18%, var(--lift-frost) 50%, transparent 51%),
+    radial-gradient(1px 1px at 28% 8%, var(--lift-frost) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 46% 22%, var(--lift-starlight-gold) 50%, transparent 51%),
+    radial-gradient(1px 1px at 63% 12%, var(--lift-frost) 50%, transparent 51%),
+    radial-gradient(2px 2px at 78% 30%, var(--lift-frost) 50%, transparent 51%),
+    radial-gradient(1px 1px at 88% 6%, var(--lift-starlight-gold) 50%, transparent 51%),
+    radial-gradient(1px 1px at 6% 40%, var(--lift-frost) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 38% 44%, var(--lift-frost) 50%, transparent 51%),
+    radial-gradient(1px 1px at 94% 48%, var(--lift-frost) 50%, transparent 51%);
+}
+.sky-cloud {
+  position: absolute;
+  opacity: var(--sky-cloud-opacity);
+}
+.sky-cloud[data-depth="0"] {
+  scale: 0.8;
+  opacity: calc(var(--sky-cloud-opacity) * 0.6);
+  filter: blur(1px);
+}
+.sky-cloud[data-depth="2"] {
+  scale: 1.1;
+}
+
+/* A screen in the Atmosphere: the sky fills the whole content area behind it */
+.shell-content:has(.atmo-screen) {
+  position: relative;
+}
+.atmo-screen.zone-atmosphere {
+  background-color: transparent;
+}
+.atmo-screen > .sky {
+  position: absolute;
+}
+.atmo-screen > :not(.sky, .launch-bar) {
+  position: relative;
+  z-index: 1;
+}
+
+/* ── Shared pieces ────────────────────────────────────────────────────────── */
+.why-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  padding: 0.05rem 0.45rem 0.05rem 0.35rem;
+  color: var(--muted-foreground);
+  font-size: 0.7rem;
+  font-weight: 500;
+  line-height: 1.4;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+.why-chip:hover {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.why-chip:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.ai-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: 1px solid color-mix(in oklab, var(--ai-mark-to) 35%, transparent);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--ai-mark-from) 12%, var(--card));
+  padding: 0.05rem 0.5rem 0.05rem 0.4rem;
+  color: var(--foreground);
+  font-size: 0.7rem;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.confidence-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 0.9rem;
+}
+.confidence-bars > span {
+  width: 0.35rem;
+  border-radius: 2px;
+  background: var(--border);
+}
+.confidence-bars > span:nth-child(1) {
+  height: 45%;
+}
+.confidence-bars > span:nth-child(2) {
+  height: 72%;
+}
+.confidence-bars > span:nth-child(3) {
+  height: 100%;
+}
+.confidence-bars > span[data-on] {
+  background: var(--primary);
+}
+
+.thinking-dots {
+  display: inline-flex;
+  gap: 0.2rem;
+  margin-left: 0.3rem;
+  vertical-align: middle;
+}
+.thinking-dots > span {
+  width: 0.35rem;
+  height: 0.35rem;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.5;
+}
+
+.checks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: min(22rem, 100%);
+  text-align: left;
+}
+.checks > li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  border-radius: 999px;
+  padding: 0.4rem 0.9rem;
+  color: var(--muted-foreground);
+  transition:
+    background-color 0.4s ease,
+    color 0.4s ease;
+}
+.checks > li {
+  background: color-mix(in oklab, var(--card) 70%, transparent);
+  color: var(--foreground);
+}
+
+.journey {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  font-size: 0.8rem;
+}
+.journey > li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--muted-foreground);
+}
+.journey > li + li::before {
+  content: "";
+  width: 1.5rem;
+  height: 2px;
+  border-radius: 1px;
+  margin-right: 0.3rem;
+  background: var(--border);
+}
+.journey > li[data-state="done"] + li::before {
+  background: var(--primary);
+}
+@media (max-width: 639px) {
+  /* On a phone: every step's number, and only the current step's name */
+  .journey {
+    flex-wrap: nowrap;
+  }
+  .journey > li + li::before {
+    width: 0.75rem;
+  }
+  .journey > li:not([data-state="current"]) > span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+.journey-dot {
+  display: grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  background: var(--card);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+.journey > li[data-state="done"] .journey-dot {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.journey > li[data-state="current"] {
+  color: var(--foreground);
+  font-weight: 600;
+}
+.journey > li[data-state="current"] .journey-dot {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+/* Organic cards for the Atmosphere: a cloud's soft corners, never a plain box */
+.atmo-card {
+  border: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+  border-radius: 2rem 2.25rem 2rem 1.75rem;
+  background: color-mix(in oklab, var(--card) 92%, transparent);
+  box-shadow:
+    0 1px 0 color-mix(in oklab, var(--lift-cloud-white) 60%, transparent) inset,
+    0 18px 40px -28px var(--overlay, var(--lift-deep-space));
+  backdrop-filter: blur(6px);
+}
+.dark .atmo-card {
+  box-shadow: 0 18px 40px -24px var(--lift-deep-space);
+}
+
+/* A speech bubble from the pup: a cloud with a tail pointing at it */
+.speech-cloud {
+  position: relative;
+  border-radius: 2rem 2.25rem 2rem 2rem;
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 18px 40px -28px var(--overlay, var(--lift-deep-space));
+}
+.speech-cloud::before {
+  content: "";
+  position: absolute;
+  left: -0.6rem;
+  bottom: 1.4rem;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 0 0 0 1.2rem;
+  background: var(--card);
+  rotate: 20deg;
+}
+.speech-cloud--up::before {
+  left: 2.5rem;
+  top: -0.55rem;
+  bottom: auto;
+  border-radius: 1.2rem 0 0 0;
+  rotate: 35deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sky-cloud {
+    animation: sky-drift 100s ease-in-out infinite alternate;
+  }
+  .sky-stars {
+    animation: sky-twinkle 6s ease-in-out infinite alternate;
+  }
+  .ai-mark--twinkle .ai-mark-small {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: ai-glint 1.6s ease-in-out infinite;
+  }
+  .thinking-dots > span {
+    animation: thinking-dot 1.2s ease-in-out infinite;
+  }
+  .thinking-dots > span:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .thinking-dots > span:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+
+@keyframes sky-drift {
+  from {
+    translate: -4rem 0;
+  }
+  to {
+    translate: 4rem 0;
+  }
+}
+@keyframes sky-twinkle {
+  from {
+    filter: brightness(0.8);
+  }
+  to {
+    filter: brightness(1.3);
+  }
+}
+@keyframes ai-glint {
+  0%,
+  100% {
+    scale: 0.6;
+    opacity: 0.6;
+  }
+  50% {
+    scale: 1.2;
+    opacity: 1;
+  }
+}
+@keyframes thinking-dot {
+  0%,
+  100% {
+    translate: 0 0;
+    opacity: 0.35;
+  }
+  40% {
+    translate: 0 -0.25rem;
+    opacity: 1;
+  }
+}
+
+/* ── Deploy from GitHub ───────────────────────────────────────────────────── */
+.repo-mark {
+  --tint: var(--chart-1);
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 46% 54% 52% 48% / 52% 46% 54% 48%;
+  background: color-mix(in oklab, var(--tint) 24%, var(--card));
+  color: var(--foreground);
+  font-family: var(--font-expressive);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.repo-mark[data-tint="2"] {
+  --tint: var(--chart-2);
+}
+.repo-mark[data-tint="3"] {
+  --tint: var(--chart-3);
+}
+.repo-mark[data-tint="4"] {
+  --tint: var(--chart-4);
+}
+.repo-mark[data-tint="5"] {
+  --tint: var(--chart-5);
+}
+
+/* The recommended choice: Lift's AI, edged in the AI mark's colours */
+.ai-choice {
+  border: 2px solid transparent;
+  border-radius: 2rem 2.4rem 2rem 1.8rem;
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(135deg, var(--ai-mark-from), var(--ai-mark-to)) border-box;
+  box-shadow: 0 24px 48px -30px var(--overlay, var(--lift-deep-space));
+}
+
+/* ── Plan review ──────────────────────────────────────────────────────────── */
+.plan-input {
+  border-radius: 0.9rem;
+  background: var(--card);
+}
+[data-changed] .plan-input {
+  border-color: var(--ai-mark-to);
+}
+.changed-chip {
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--ai-mark-to) 16%, var(--card));
+  padding: 0 0.45rem;
+  color: var(--foreground);
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+.reset-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  border-radius: 0.4rem;
+  color: var(--muted-foreground);
+  font-size: 0.7rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.reset-link:hover {
+  color: var(--foreground);
+}
+.reset-link:focus-visible,
+.reveal-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.heads-up {
+  display: flex;
+  gap: 0.6rem;
+  border-radius: 1.1rem;
+  background: color-mix(in oklab, var(--lift-sunlit-amber) 22%, var(--card));
+  padding: 0.6rem 0.85rem;
+  color: var(--foreground);
+  font-size: 0.85rem;
+}
+.dark .heads-up {
+  background: color-mix(in oklab, var(--lift-sunlit-amber) 14%, var(--card));
+}
+
+/* What Lift will create: nodes joined by a line, the service in the middle */
+.creates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 0;
+}
+.creates-node {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  max-width: 16rem;
+  border: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+  border-radius: 1.4rem;
+  background: color-mix(in oklab, var(--card) 90%, transparent);
+  padding: 0.7rem 1rem;
+  color: var(--primary);
+  box-shadow: 0 10px 30px -22px var(--overlay, var(--lift-deep-space));
+  transition: opacity 0.3s ease;
+}
+.creates-node > span {
+  color: var(--foreground);
+}
+.creates-node--main {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(135deg, var(--ai-mark-from), var(--ai-mark-to)) border-box;
+}
+.creates-node[data-off] {
+  opacity: 0.5;
+  border-style: dashed;
+}
+.creates-link {
+  flex: 0 1 3rem;
+  min-width: 1.5rem;
+  height: 2px;
+  background-image: linear-gradient(to right, var(--primary) 55%, transparent 55%);
+  background-size: 0.6rem 2px;
+}
+.creates-link[data-off] {
+  opacity: 0.35;
+}
+
+/* A database to add, as a card you switch on or off */
+.db-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 1.4rem;
+  background: var(--card);
+  padding: 0.85rem 1rem;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+.db-toggle[data-on] {
+  border-color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 6%, var(--card));
+}
+.db-toggle-mark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 46% 54% 52% 48% / 52% 46% 54% 48%;
+  background: color-mix(in oklab, var(--db-postgres, var(--chart-3)) 18%, var(--card));
+  color: var(--db-postgres, var(--chart-3));
+}
+.db-toggle-mark[data-type="redis"] {
+  background: color-mix(in oklab, var(--db-redis, var(--chart-5)) 18%, var(--card));
+  color: var(--db-redis, var(--chart-5));
+}
+/* A checkbox drawn as a switch: still a checkbox to assistive tech */
+.toggle {
+  position: relative;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 1.4rem;
+  border-radius: 999px;
+  background: var(--border);
+  appearance: none;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+.toggle::after {
+  content: "";
+  position: absolute;
+  top: 0.2rem;
+  left: 0.2rem;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: 0 1px 3px color-mix(in oklab, var(--lift-deep-space) 30%, transparent);
+  transition: translate 0.2s ease;
+}
+.toggle:checked {
+  background: var(--primary);
+}
+.toggle:checked::after {
+  translate: 1.1rem 0;
+}
+.toggle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.fill-progress {
+  width: 100%;
+  height: 0.5rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: var(--muted);
+  appearance: none;
+}
+.fill-progress::-webkit-progress-bar {
+  border-radius: 999px;
+  background: var(--muted);
+}
+.fill-progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--ai-mark-from), var(--ai-mark-to));
+  transition: width 0.3s ease;
+}
+.fill-progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--ai-mark-from), var(--ai-mark-to));
+}
+.lift-fills {
+  border-radius: 1.4rem;
+  background: color-mix(in oklab, var(--muted) 60%, transparent);
+  padding: 0 1rem;
+}
+.reveal-button {
+  position: absolute;
+  top: 50%;
+  right: 0.5rem;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.6rem;
+  color: var(--muted-foreground);
+  translate: 0 -50%;
+}
+.reveal-button:hover {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+/* The launch bar stays in reach at the bottom of the screen */
+.launch-bar {
+  position: sticky;
+  bottom: 1rem;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem 2rem;
+  padding: 1.1rem 1.4rem;
+  background: color-mix(in oklab, var(--card) 94%, transparent);
+  backdrop-filter: blur(12px);
+}
+.launch-button {
+  min-width: 13rem;
+  border-radius: 999px;
+}
+.launch-rocket {
+  rotate: 45deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .launch-button[data-launching] .launch-rocket {
+    animation: launch-away 0.9s cubic-bezier(0.5, 0, 0.75, 0) forwards;
+  }
+  .launch-button:not(:disabled):hover .launch-rocket {
+    animation: launch-hover 0.5s ease-in-out infinite alternate;
+  }
+}
+@keyframes launch-hover {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 1px -2px;
+  }
+}
+@keyframes launch-away {
+  to {
+    translate: 2.5rem -2.5rem;
+    opacity: 0;
+  }
+}
+
+/* ── The AI diagnosis card, inside Orbit's deployment page ────────────────── */
+.diagnosis-card.zone-atmosphere {
+  border: 1px solid color-mix(in oklab, var(--border) 80%, transparent);
+  border-radius: 1.75rem 2rem 1.75rem 1.5rem;
+  background:
+    radial-gradient(
+      circle at 100% 0%,
+      color-mix(in oklab, var(--sky-top) 45%, transparent) 0,
+      transparent 55%
+    ),
+    var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 18px 40px -30px var(--overlay, var(--lift-deep-space));
+}
+.diagnosis-state {
+  border-radius: 999px;
+  background: var(--muted);
+  padding: 0.05rem 0.55rem;
+  color: var(--foreground);
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+.diagnosis-state[data-status="fixed"] {
+  background: color-mix(in oklab, var(--status-active) 18%, var(--card));
+}
+.diagnosis-state[data-status="needs_human"] {
+  background: color-mix(in oklab, var(--lift-sunlit-amber) 30%, var(--card));
+}
+.evidence {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--muted);
+  padding: 0.35rem 0;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+.evidence-line {
+  display: flex;
+  width: 100%;
+  gap: 0.75rem;
+  padding: 0.2rem 0.85rem;
+  text-align: left;
+}
+.evidence-line:hover {
+  background: var(--accent);
+}
+.evidence-line:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.evidence-number {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+.attempts {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+.attempts > span {
+  width: 0.55rem;
+  height: 0.55rem;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+}
+.attempts > span[data-state="used"] {
+  border-color: var(--muted-foreground);
+  background: var(--muted-foreground);
+}
+.attempts > span[data-state="current"] {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+.suggestions {
+  border-radius: 1.1rem;
+  background: color-mix(in oklab, var(--lift-sunlit-amber) 16%, var(--card));
+  padding: 0.75rem 0.9rem;
+}
+@media (max-width: 639px) {
+  /* On a phone the pup sits above the bubble, so the tail points up at it */
+  .speech-cloud::before {
+    top: -0.55rem;
+    bottom: auto;
+    left: 50%;
+    border-radius: 1.2rem 0 0 0;
+    rotate: 45deg;
+    translate: -50% 0;
+  }
+}

@@ -4,6 +4,7 @@ import type { Service } from "@lift/shared";
 import { BoxIcon, ExternalLinkIcon, GitBranchIcon, RocketIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { CpuSparkline } from "@/components/metrics/cpu-sparkline";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -46,21 +47,22 @@ export function ServiceCard({
     <div
       data-canvas-node={service.id}
       data-selected={selected || undefined}
+      data-status={latest?.status}
       className={cn(
-        "relative flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-sm transition-colors hover:border-primary/60",
-        selected && "border-primary ring-2 ring-primary/30",
+        "orbit-node pebble relative flex flex-col gap-3 p-4",
+        selected && "is-selected",
       )}
     >
       <div className="flex items-start gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <BoxIcon className="size-5" aria-hidden="true" />
+        <span className="node-mark" data-status={latest?.status} aria-hidden="true">
+          <BoxIcon className="size-5" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           {/* Stretched over the card, so a click anywhere opens the panel. */}
           <Link
             href={`/p/${service.projectId}?service=${service.id}&tab=deployments`}
             scroll={false}
-            className="truncate font-medium after:absolute after:inset-0 after:rounded-xl focus-visible:underline focus-visible:outline-none"
+            className="zone-display truncate text-lg after:absolute after:inset-0 after:rounded-[1.6rem] focus-visible:underline focus-visible:outline-none"
           >
             {service.name}
           </Link>
@@ -97,8 +99,13 @@ export function ServiceCard({
             </span>
           )}
           <span className="text-muted-foreground">
-            {latest ? `Last deploy ${timeAgo(latest.createdAt, now)}` : "Never deployed"}
+            {latest?.status === "active"
+              ? `Live · deployed ${timeAgo(latest.createdAt, now)}`
+              : latest
+                ? `Last deploy ${timeAgo(latest.createdAt, now)}`
+                : "Never deployed"}
           </span>
+          {service.activeDeploymentId ? <CpuSparkline serviceId={service.id} /> : null}
         </div>
         {canDeploy ? (
           <Button

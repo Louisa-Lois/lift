@@ -5,7 +5,7 @@ import {
   AvatarGroupCount,
   AvatarImage,
 } from "@/components/ui/avatar";
-import type { Person } from "@/lib/editor-files";
+import { type Person, presenceVar } from "@/lib/editor-files";
 
 const SHOWN = 5;
 
@@ -34,7 +34,7 @@ export function PresenceAvatars({ people }: { people: Person[] }) {
           size="sm"
           title={self ? `${user.name} (you)` : user.name}
           className="ring-2"
-          style={{ ["--tw-ring-color" as string]: user.color }}
+          style={{ ["--tw-ring-color" as string]: presenceVar(user.color) }}
         >
           <AvatarImage src={safeAvatar(user.avatarUrl)} alt="" />
           <AvatarFallback>{user.name.slice(0, 2).toUpperCase()}</AvatarFallback>

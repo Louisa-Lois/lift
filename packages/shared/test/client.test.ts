@@ -128,6 +128,75 @@ const cases: Case[] = [
     returns: fx.page([fx.projectListItem]),
   },
   {
+    // An event type from a newer API is left out, as on the stream.
+    name: "projects.events",
+    call: (c) => c.projects.events(fx.project.id, { limit: 2 }),
+    method: "GET",
+    path: `/projects/${fx.project.id}/events?limit=2`,
+    response: () =>
+      json(200, {
+        data: [fx.events[0], { ...fx.events[1], type: "future.event", data: { any: "thing" } }],
+        nextCursor: "2",
+      }),
+    returns: { data: [fx.events[0]], nextCursor: "2" },
+  },
+  {
+    name: "chat.approve",
+    call: (c) => c.chat.approve("act_aaaaaaaaaaaaaaaaaaaaaaaa"),
+    method: "POST",
+    path: "/agent/actions/act_aaaaaaaaaaaaaaaaaaaaaaaa/approve",
+    response: () =>
+      json(200, {
+        actionId: "act_aaaaaaaaaaaaaaaaaaaaaaaa",
+        tool: "restart",
+        summary: "Restart web",
+        status: "completed",
+        detail: "Restarting web.",
+        deploymentId: null,
+        expiresAt: "2026-12-04T07:00:00.000Z",
+      }),
+    returns: {
+      actionId: "act_aaaaaaaaaaaaaaaaaaaaaaaa",
+      tool: "restart",
+      summary: "Restart web",
+      status: "completed",
+      detail: "Restarting web.",
+      deploymentId: null,
+      expiresAt: "2026-12-04T07:00:00.000Z",
+    },
+  },
+  {
+    name: "chat.reject",
+    call: (c) => c.chat.reject("act_aaaaaaaaaaaaaaaaaaaaaaaa"),
+    method: "POST",
+    path: "/agent/actions/act_aaaaaaaaaaaaaaaaaaaaaaaa/reject",
+    response: () =>
+      json(200, {
+        actionId: "act_aaaaaaaaaaaaaaaaaaaaaaaa",
+        tool: "restart",
+        summary: "Restart web",
+        status: "rejected",
+        deploymentId: null,
+        expiresAt: "2026-12-04T07:00:00.000Z",
+      }),
+    returns: {
+      actionId: "act_aaaaaaaaaaaaaaaaaaaaaaaa",
+      tool: "restart",
+      summary: "Restart web",
+      status: "rejected",
+      deploymentId: null,
+      expiresAt: "2026-12-04T07:00:00.000Z",
+    },
+  },
+  {
+    name: "chat.conversation",
+    call: (c) => c.chat.conversation(fx.project.id),
+    method: "GET",
+    path: `/projects/${fx.project.id}/agent/messages`,
+    response: () => json(200, { sessionId: null, messages: [] }),
+    returns: { sessionId: null, messages: [] },
+  },
+  {
     name: "projects.create",
     call: (c) => c.projects.create({ name: "Demo shop" }),
     method: "POST",
@@ -158,6 +227,45 @@ const cases: Case[] = [
     call: (c) => c.projects.delete(fx.project.id),
     method: "DELETE",
     path: `/projects/${fx.project.id}`,
+    response: noContent,
+    returns: undefined,
+  },
+  {
+    name: "domains.list",
+    call: (c) => c.domains.list(fx.services.web.id),
+    method: "GET",
+    path: `/services/${fx.services.web.id}/domains`,
+    response: () => json(200, { data: fx.domains.slice(0, 1), nextCursor: null }),
+    returns: { data: fx.domains.slice(0, 1), nextCursor: null },
+  },
+  {
+    name: "domains.create",
+    call: (c) => c.domains.create(fx.services.web.id, { hostname: "shop.example.com" }),
+    method: "POST",
+    path: `/services/${fx.services.web.id}/domains`,
+    body: { hostname: "shop.example.com" },
+    response: () =>
+      json(201, {
+        ...fx.domains[0],
+        hostname: "shop.example.com",
+        kind: "custom",
+        status: "pending",
+      }),
+    returns: { ...fx.domains[0], hostname: "shop.example.com", kind: "custom", status: "pending" },
+  },
+  {
+    name: "domains.verify",
+    call: (c) => c.domains.verify(fx.domains[0]?.id ?? ""),
+    method: "POST",
+    path: `/domains/${fx.domains[0]?.id}/verify`,
+    response: () => json(200, fx.domains[0]),
+    returns: fx.domains[0],
+  },
+  {
+    name: "domains.delete",
+    call: (c) => c.domains.delete(fx.domains[0]?.id ?? ""),
+    method: "DELETE",
+    path: `/domains/${fx.domains[0]?.id}`,
     response: noContent,
     returns: undefined,
   },
@@ -451,6 +559,64 @@ describe("errors", () => {
 
 describe("streams", () => {
   const line = (n: number) => fx.buildLog[n];
+
+  it("asks Lift with a POST and yields its answer: text, look-ups, then done, skipping unknown events", async () => {
+    const session = "ags_aaaaaaaaaaaaaaaaaaaaaaaa";
+    const chip = { id: "toolu_1", tool: "list_services", summary: "Listed the services" };
+    const card = {
+      actionId: "act_aaaaaaaaaaaaaaaaaaaaaaaa",
+      tool: "restart",
+      summary: "Restart web",
+      status: "proposed",
+      deploymentId: null,
+      expiresAt: "2026-12-04T07:00:00.000Z",
+    };
+    const body = [
+      ": connected\n\n",
+      `event: tool_call\ndata: ${JSON.stringify({ ...chip, status: "running" })}\n\n`,
+      `event: approval_required\ndata: ${JSON.stringify(card)}\n\n`,
+      `event: future_event\ndata: {}\n\n`,
+      `event: text_delta\ndata: {"text":"Two "}\n\nevent: text_delta\ndata: {"te`,
+      `xt":"services."}\n\n`,
+      `event: done\ndata: ${JSON.stringify({ sessionId: session, messageId: null, outcome: "answered" })}\n\n`,
+    ];
+    const { fetch, calls } = mockFetch(sse(body));
+    const client = createLiftClient({ baseUrl: BASE, token: TOKEN, fetch });
+
+    const events = [];
+    for await (const event of client.chat.send(fx.project.id, { text: "What runs here?" })) {
+      events.push(event);
+    }
+
+    expect(events).toEqual([
+      { event: "tool_call", data: { ...chip, status: "running" } },
+      { event: "approval_required", data: card },
+      { event: "text_delta", data: { text: "Two " } },
+      { event: "text_delta", data: { text: "services." } },
+      { event: "done", data: { sessionId: session, messageId: null, outcome: "answered" } },
+    ]);
+    expect(calls[0]).toMatchObject({
+      url: `${BASE}/projects/${fx.project.id}/agent/messages`,
+      method: "POST",
+      body: { text: "What runs here?" },
+    });
+    expect(calls[0]?.headers.get("accept")).toBe("text/event-stream");
+    expect(calls[0]?.headers.get("content-type")).toBe("application/json");
+  });
+
+  it("throws the API's problem when Lift can't start an answer", async () => {
+    const { fetch } = mockFetch(
+      problem(429, "rate_limited", { detail: "You've used today's AI budget." }),
+    );
+    const client = createLiftClient({ baseUrl: BASE, fetch });
+    const error = await (async () => {
+      for await (const _ of client.chat.send(fx.project.id, { text: "Hi" })) {
+        // nothing comes
+      }
+    })().catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(LiftApiError);
+    expect((error as LiftApiError).status).toBe(429);
+  });
 
   it("yields typed log lines and the end event, across chunk boundaries", async () => {
     const first = line(0);

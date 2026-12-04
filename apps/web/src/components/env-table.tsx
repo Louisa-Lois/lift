@@ -9,6 +9,7 @@ import {
 } from "@lift/shared";
 import { EyeIcon, EyeOffIcon, PencilIcon, PlusIcon, Trash2Icon, Undo2Icon } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { AiBadge } from "@/components/atmosphere/ai-pieces";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -106,11 +107,11 @@ export function EnvTable({
   return (
     <div className="flex flex-col gap-3">
       {variables.length === 0 && added.length === 0 ? (
-        <p className="rounded-lg border border-dashed px-4 py-6 text-center text-muted-foreground text-sm">
+        <p className="rounded-[1.4rem] border border-dashed px-4 py-6 text-center text-muted-foreground text-sm">
           No variables yet.{canEdit ? " Add one below, or paste a .env file." : ""}
         </p>
       ) : (
-        <ul aria-label="Variables" className="divide-y rounded-lg border">
+        <ul aria-label="Variables" className="pebble divide-y overflow-hidden">
           {variables.map((variable) => {
             const change = changes[variable.key];
             const plain = revealed?.[variable.key];
@@ -142,13 +143,17 @@ export function EnvTable({
                       </span>
                     )}
                   </div>
-                  <Badge variant="outline" className="shrink-0 font-normal text-muted-foreground">
-                    {change === null
-                      ? "deleting"
-                      : change !== undefined
-                        ? "edited"
-                        : SOURCE[variable.source]}
-                  </Badge>
+                  {change === undefined && variable.source === "agent" ? (
+                    <AiBadge className="shrink-0" />
+                  ) : (
+                    <Badge variant="outline" className="shrink-0 font-normal text-muted-foreground">
+                      {change === null
+                        ? "deleting"
+                        : change !== undefined
+                          ? "edited"
+                          : SOURCE[variable.source]}
+                    </Badge>
+                  )}
                   {canEdit ? (
                     <div className="flex shrink-0 items-center">
                       {change === undefined ? (

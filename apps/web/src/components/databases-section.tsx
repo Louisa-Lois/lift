@@ -43,7 +43,10 @@ export function DatabasesSection({
   return (
     <section aria-labelledby="databases-heading" className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-4">
-        <h2 id="databases-heading" className="font-medium text-muted-foreground text-sm">
+        <h2
+          id="databases-heading"
+          className="zone-label font-semibold text-muted-foreground text-xs"
+        >
           Databases
         </h2>
         {canEdit && !hasPostgres ? (
@@ -54,7 +57,7 @@ export function DatabasesSection({
         ) : null}
       </div>
       {databases.length === 0 ? (
-        <p className="rounded-lg border border-dashed px-4 py-6 text-center text-muted-foreground text-sm">
+        <p className="rounded-[1.4rem] border border-dashed bg-card/60 px-4 py-6 text-center text-muted-foreground text-sm">
           No database yet. Add Postgres and every service gets DATABASE_URL.
         </p>
       ) : (

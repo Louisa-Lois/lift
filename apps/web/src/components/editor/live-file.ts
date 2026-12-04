@@ -1,6 +1,7 @@
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import { COLLAB_TEXT_NAME, type EditorSession, isLiftApiError } from "@lift/shared";
 import { MonacoBinding } from "y-monaco";
+import { Awareness } from "y-protocols/awareness";
 import * as Y from "yjs";
 import { api } from "@/lib/api";
 import { COLLAB_URL } from "@/lib/collab";
@@ -18,6 +19,10 @@ export interface LiveFileState {
   /** The file has Windows line endings, which the editor can't keep yet: it opens read-only. */
   crlf?: boolean;
   people?: Person[];
+  /** The file has been connected at least once: losing the connection now means "Reconnecting". */
+  everConnected?: boolean;
+  /** The server has sent the document and who has it open; false again once the connection drops. */
+  synced?: boolean;
 }
 
 export interface LiveFile {
@@ -27,8 +32,13 @@ export interface LiveFile {
   viewState: monaco.editor.ICodeEditorViewState | null;
   /** Everyone else's connections to this file, for their cursors. */
   others(): ReturnType<typeof othersIn>;
+  /** Where a person's cursor is in this file, for follow mode; null when they aren't here. */
+  cursorOf(userId: string): { lineNumber: number; column: number } | null;
   dispose(): void;
 }
+
+/** The mock collaboration mode: no collab server, a pretend teammate on the page instead. */
+const MOCK_COLLAB = process.env.NEXT_PUBLIC_USE_MOCKS === "1";
 
 function reasonOf(error: unknown): string {
   if (isLiftApiError(error)) return error.fields?.path ?? error.detail ?? error.title;
@@ -58,21 +68,47 @@ export function openLiveFile(options: {
   );
   let provider: HocuspocusProvider | null = null;
   let binding: MonacoBinding | null = null;
+  let awareness: Awareness | null = null;
+  let mock: { dispose(): void } | null = null;
   let disposed = false;
+  let typingTimer: ReturnType<typeof setTimeout> | undefined;
   const states = (): AwarenessState[] =>
-    provider?.awareness
-      ? [...provider.awareness.getStates()].map(([clientId, state]) => ({ ...state, clientId }))
+    awareness
+      ? [...awareness.getStates()].map(([clientId, state]) => ({ ...state, clientId }))
       : [];
+
+  // Your own edits (the binding is their origin) tell the others you're typing, for 2 seconds.
+  doc.on("update", (_update: Uint8Array, origin: unknown) => {
+    if (!binding || origin !== binding || !awareness) return;
+    awareness.setLocalStateField("typingAt", Date.now());
+    clearTimeout(typingTimer);
+    typingTimer = setTimeout(() => awareness?.setLocalStateField("typingAt", null), 2000);
+  });
 
   const file: LiveFile = {
     model,
     readOnly: true,
     viewState: null,
     others: () => othersIn(states(), doc.clientID),
+    cursorOf(userId) {
+      for (const state of states()) {
+        if (state.clientId === doc.clientID) continue;
+        const user = state.user as { id?: string } | undefined;
+        const selection = state.selection as { head?: Y.RelativePosition } | undefined;
+        if (user?.id !== userId || !selection?.head) continue;
+        const absolute = Y.createAbsolutePositionFromRelativePosition(selection.head, doc);
+        if (!absolute || absolute.type !== text) continue;
+        return model.getPositionAt(absolute.index);
+      }
+      return null;
+    },
     dispose() {
       disposed = true;
+      clearTimeout(typingTimer);
+      mock?.dispose();
       binding?.destroy();
       provider?.destroy();
+      if (!provider) awareness?.destroy();
       model.dispose();
       doc.destroy();
     },
@@ -89,8 +125,13 @@ export function openLiveFile(options: {
         first = null;
         return token ?? (await api.editor.session(serviceId, { path })).token;
       },
-      onStatus: ({ status }) => onState({ connection: status as Connection }),
+      onStatus: ({ status }) =>
+        onState({
+          connection: status as Connection,
+          ...(status === "connected" ? { everConnected: true } : { synced: false }),
+        }),
       onSynced: () => {
+        onState({ synced: true, people: peopleIn(states(), doc.clientID) });
         // y-monaco keeps offsets in step only with \n line endings; Monaco rewrites \r\n.
         if (!text.toString().includes("\r")) return;
         file.readOnly = true;
@@ -109,15 +150,48 @@ export function openLiveFile(options: {
       },
     });
     provider.setAwarenessField("user", session.user);
+    awareness = provider.awareness;
     binding = new MonacoBinding(text, model, new Set([editor]), provider.awareness);
     file.readOnly = session.readOnly;
     onState({ readOnly: session.readOnly });
   }
 
+  /** Mock mode: the same session from the API's mocks, and a local document with a teammate. */
+  async function connectMock(session: EditorSession) {
+    const { startMockSession } = await import("@/mocks/mock-collab");
+    if (disposed) return;
+    awareness = new Awareness(doc);
+    awareness.setLocalStateField("user", session.user);
+    awareness.on("change", () => {
+      onState({ people: peopleIn(states(), doc.clientID) });
+      onCursors();
+    });
+    mock = startMockSession({
+      doc,
+      text,
+      path,
+      awareness,
+      bind: () => {
+        binding = new MonacoBinding(text, model, new Set([editor]), awareness);
+        return binding;
+      },
+    });
+    file.readOnly = session.readOnly;
+    onState({
+      readOnly: session.readOnly,
+      connection: "connected",
+      everConnected: true,
+      synced: true,
+      people: peopleIn(states(), doc.clientID),
+    });
+  }
+
   onState({ connection: "connecting", error: null });
   api.editor.session(serviceId, { path }).then(
     (session) => {
-      if (!disposed) connect(session);
+      if (disposed) return;
+      if (MOCK_COLLAB) void connectMock(session);
+      else connect(session);
     },
     (error: unknown) => {
       if (!disposed) onState({ connection: "disconnected", error: reasonOf(error) });

@@ -95,7 +95,7 @@ All public routes sit under `/api/v1`, need a session or bearer token unless mar
 | `GET /github/repos/:owner/:repo/branches` | Branch names | any | web |
 | `GET /github/repos/:owner/:repo/tree?ref=` | File paths and sizes (max 5,000) | any | agent, editor |
 | `GET /github/repos/:owner/:repo/contents?path=&ref=` | One text file (max 1 MB) | any | agent, editor |
-| `GET /projects` · `POST /projects` | List, create | any | all |
+| `GET /projects` · `POST /projects` | List (each with its services' statuses, its databases and its newest deployment), create | any | all |
 | `GET /projects/:id` · `PATCH` · `DELETE` | Read (with services and databases), rename, delete | viewer, editor, owner | all |
 | `GET /projects/:id/members` · `POST` · `PATCH /:userId` · `DELETE /:userId` | Members; invite by GitHub login | viewer, owner | web |
 | `GET /projects/:id/services` · `POST` | List; create from `{ name, repo, branch, rootDir?, builder?, port?, deploy? }`, which also creates the webhook and generated domain | viewer, editor | web, cli, agent |
@@ -114,7 +114,7 @@ All public routes sit under `/api/v1`, need a session or bearer token unless mar
 | `PUT /services/:id/variables` | Bulk upsert `{ variables: { KEY: value or null } }`, where null deletes; returns `{ variables, requiresRedeploy: true }` | editor | web, cli, agent |
 | `GET /projects/:id/databases` · `POST` | List; create `{ type, name? }`, returns 202 | viewer, editor | web, cli, agent |
 | `GET /databases/:id` · `DELETE` · `GET /databases/:id/credentials` | Read, delete, reveal the connection string | viewer, editor, editor | web, cli |
-| `GET /services/:id/domains` · `POST` · `DELETE /domains/:id` · `POST /domains/:id/verify` | Domains; custom ones are on the cut list | viewer, editor | web |
+| `GET /services/:id/domains` · `POST` · `DELETE /domains/:id` · `POST /domains/:id/verify` | Domains: the generated one, and custom ones (BE-22), `pending` until verify finds their DNS pointing at the generated hostname (a CNAME, or the same address); then `active`, and the running image starts again answering on them. Lift's own domain and reserved names are refused; at most 5 a service | viewer, editor | web |
 | `GET /projects/:id/events?cursor=` · `GET /projects/:id/events/stream` | Activity history, live | viewer | web |
 | `GET /services/:id/editor/tree?ref=` | Files for the editor's tree | viewer | web |
 | `POST /services/:id/editor/session` | `{ path }` → `{ documentName, token, baseSha, readOnly, user: { id, name, color, avatarUrl } }`; seeds the document from GitHub on first open | viewer | web |
@@ -123,8 +123,9 @@ All public routes sit under `/api/v1`, need a session or bearer token unless mar
 | `POST /services/:id/editor/discard` | `{ paths? }` resets drafts to the last commit | editor | web |
 | `POST /agent/plans` | `{ owner, repo, branch?, commitSha? }` → OnboardingPlan (proxied to the agent; up to 60 s). With `commitSha` the assistant reads that commit instead of the branch head, and the plan keeps the branch for the service to follow (the evaluation pins a commit per repo) | any | web, cli, mcp, evals |
 | `POST /agent/plans/:id/apply` | Create the project, services, databases and variables from a plan, then the first deploy | any | web, cli, mcp |
-| `POST /projects/:id/agent/messages` | `{ sessionId?, text }` → SSE stream of the assistant's reply | viewer; writes need an editor's approval | web, cli |
-| `POST /agent/actions/:id/approve` · `/reject` | Decide on a proposed write | editor | web |
+| `POST /projects/:id/agent/messages` | `{ sessionId?, text }` → SSE stream of the assistant's reply (`text_delta`, `tool_call`, then `done` with `{ sessionId, messageId, outcome }`). Without `sessionId` it starts a new conversation. Ask Lift's proposals arrive as `approval_required` cards | viewer; writes need an editor's approval | web, cli |
+| `GET /projects/:id/agent/messages` | Your newest conversation in the project: `{ sessionId, messages }`, its last 20 messages | viewer | web |
+| `POST /agent/actions/:id/approve` · `/reject` | Decide on one of Ask Lift's proposals: only the person whose conversation it's in, once, within 10 minutes. Approve runs it as them (a rollback, a redeploy, a restart, a settings change and redeploy, or a Postgres database); the answer is the card with what came of it | editor | web |
 | `GET /evals/runs` · `GET /evals/runs/:id` | Evaluation results | any | web |
 | `POST /webhooks/github?service=svc_…` | GitHub push events, signature-checked | public | GitHub |
 | `POST /csp-reports` | The dashboard's Content-Security-Policy violation reports, in either browser format. Each is logged (directive, blocked origin, paths without queries), never stored; always `204`. Not in the OpenAPI document | public | browsers |
@@ -238,7 +239,7 @@ The API owns authentication for everything. Agent routes check the user and proj
 - [ ] **BE-10** Databases: provision and deprovision flow, credentials, automatic `DATABASE_URL` and `REDIS_URL`
 - [ ] **BE-11** Rollback, cancel, restart, newest-wins
 - [ ] **BE-12** Runtime logs: snapshot, search, SSE
-- [ ] **BE-13** Metrics ingest and query; usage
+- [x] **BE-13** Metrics ingest and query; usage
 - [ ] **BE-14** API tokens, CLI login flow, token-to-session exchange
 - [ ] **BE-15** Members, and role checks on every route
 - [ ] **BE-16** Desired-state endpoint for the worker
@@ -250,7 +251,7 @@ The API owns authentication for everything. Agent routes check the user and proj
 - [ ] **BE-19** Agent proxy routes, service-token impersonation, approve and reject actions, diagnosis storage
 - [ ] **BE-20** Plan apply: project, services, databases, variables and the first deploy from an OnboardingPlan
 - [ ] **BE-21** Rate limits (100 requests a minute per user, 20 on agent routes, 60 per webhook), the role test sweep, OpenAPI covering every public route
-- [ ] **BE-22** (cut list) Custom domains with DNS verification
+- [ ] **BE-22** (cut list) Custom domains with DNS verification. Built: the routes above, verified against public DNS
 
 ### Acceptance tests
 

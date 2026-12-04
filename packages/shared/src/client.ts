@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { MetricsWindow } from "./enums";
 import { codeForStatus, LiftApiError, LiftContractError, Problem } from "./errors";
 import {
   type DeploymentLogStreamEvent,
@@ -9,15 +10,23 @@ import {
   STREAM_PATHS,
 } from "./events";
 import {
+  AgentConversation,
+  CHAT_STREAM_EVENTS,
+  ChatAction,
+  type ChatStreamEvent,
+  type SendAgentMessageBody,
+} from "./schemas/agent";
+import {
   CliLoginDecisionResponse,
   CreateSessionResponse,
   PollCliLoginResponse,
   StartCliLoginResponse,
 } from "./schemas/auth";
-import { cursorPage, HealthResponse } from "./schemas/common";
+import { type CursorPage, cursorPage, HealthResponse } from "./schemas/common";
 import { type CreateDatabaseBody, Database, DatabaseCredentials } from "./schemas/database";
 import { type CreateDeploymentBody, Deployment, DeploymentDetail } from "./schemas/deployment";
 import { Diagnosis } from "./schemas/diagnosis";
+import { type CreateDomainBody, Domain } from "./schemas/domain";
 import {
   EditorChange,
   type EditorCommitBody,
@@ -27,11 +36,14 @@ import {
   EditorSession,
   type EditorSessionBody,
   EditorTree,
+  EditSuggestion,
+  type EditSuggestionBody,
 } from "./schemas/editor";
-import { isKnownProjectEvent } from "./schemas/event";
+import { AnyProjectEvent, isKnownProjectEvent, type ProjectEvent } from "./schemas/event";
 import { GithubBranch, GithubFile, GithubRepo, GithubTree } from "./schemas/github";
 import { DeploymentLogEnd, LogLine, LogSnapshot } from "./schemas/logs";
 import { type AddMemberBody, ProjectMember, type UpdateMemberBody } from "./schemas/member";
+import { ProjectUsage, ServiceMetrics } from "./schemas/metrics";
 import {
   type ApplyPlanBody,
   ApplyPlanResponse,
@@ -77,6 +89,7 @@ type ListParams = { limit?: number; cursor?: string };
 type Query = Record<string, string | number | boolean | undefined>;
 
 const ProjectPage = cursorPage(ProjectListItem);
+const ProjectEventPage = cursorPage(AnyProjectEvent);
 const ServicePage = cursorPage(Service);
 const DeploymentPage = cursorPage(Deployment);
 const GithubRepoPage = cursorPage(GithubRepo);
@@ -86,6 +99,7 @@ const EditorChangePage = cursorPage(EditorChange);
 const ApiTokenPage = cursorPage(ApiToken);
 const VariablePage = cursorPage(Variable);
 const DatabasePage = cursorPage(Database);
+const DomainPage = cursorPage(Domain);
 /** A problem body whose `code` this version doesn't know: keep its text, take the code from the status. */
 const PartialProblem = z.object({
   type: z.string().optional(),
@@ -177,6 +191,50 @@ export function createLiftClient(options: LiftClientOptions) {
     yield* readSse(response.body);
   }
 
+  /** A POST whose answer is an event stream: Ask Lift's reply. */
+  async function* streamPost(path: string, body: unknown, signal?: AbortSignal) {
+    const response = await fetcher(url(path), {
+      method: "POST",
+      headers: headers({ Accept: "text/event-stream", "Content-Type": "application/json" }),
+      body: JSON.stringify(body),
+      signal,
+    });
+    if (!response.ok) throw await errorFrom(response);
+    if (!response.body) {
+      throw new LiftContractError(
+        "POST",
+        path,
+        response.status,
+        new Error("The stream has no body"),
+      );
+    }
+    yield* readSse(response.body);
+  }
+
+  /** Ask Lift's reply, event by event. Events this version doesn't know are left out. */
+  async function* askLift(
+    projectId: string,
+    body: z.input<typeof SendAgentMessageBody>,
+    options: { signal?: AbortSignal } = {},
+  ): AsyncGenerator<ChatStreamEvent> {
+    const path = `/projects/${segment(projectId)}/agent/messages`;
+    for await (const message of streamPost(path, body, options.signal)) {
+      if (message.event === "text_delta") {
+        const data = check(CHAT_STREAM_EVENTS.text_delta, message.data, "POST", path);
+        yield { event: "text_delta", data };
+      } else if (message.event === "tool_call") {
+        const data = check(CHAT_STREAM_EVENTS.tool_call, message.data, "POST", path);
+        yield { event: "tool_call", data };
+      } else if (message.event === "approval_required") {
+        const data = check(CHAT_STREAM_EVENTS.approval_required, message.data, "POST", path);
+        yield { event: "approval_required", data };
+      } else if (message.event === "done") {
+        yield { event: "done", data: check(CHAT_STREAM_EVENTS.done, message.data, "POST", path) };
+        return;
+      }
+    }
+  }
+
   async function* streamDeploymentLogs(
     deploymentId: string,
     options?: StreamOptions,
@@ -263,9 +321,27 @@ export function createLiftClient(options: LiftClientOptions) {
       update: (projectId: string, body: z.input<typeof UpdateProjectBody>) =>
         call("PATCH", `/projects/${segment(projectId)}`, ProjectDetail, { body }),
       delete: (projectId: string) => callVoid("DELETE", `/projects/${segment(projectId)}`),
+      /** `GET /projects/:id/events`: the activity, newest first, known events only. */
+      events: async (
+        projectId: string,
+        params: ListParams = {},
+      ): Promise<CursorPage<ProjectEvent>> => {
+        const page = await call("GET", `/projects/${segment(projectId)}/events`, ProjectEventPage, {
+          query: listQuery(params),
+        });
+        return { data: page.data.filter(isKnownProjectEvent), nextCursor: page.nextCursor };
+      },
       /** `GET /projects/:id/events/stream`: known events only; resume with `lastEventId`. */
       streamEvents: (projectId: string, options?: StreamOptions) =>
         streamProjectEvents(projectId, options),
+      /**
+       * `GET /projects/:id/usage`: vCPU-hours, GB-hours and an illustrative cost per service,
+       * from the metric samples between `from` and `to` (the last 7 days by default).
+       */
+      usage: (projectId: string, params: { from?: string; to?: string } = {}) =>
+        call("GET", `/projects/${segment(projectId)}/usage`, ProjectUsage, {
+          query: { from: params.from, to: params.to },
+        }),
     },
 
     services: {
@@ -293,6 +369,11 @@ export function createLiftClient(options: LiftClientOptions) {
       /** `GET /services/:id/logs/stream`: `log` events as the app prints them (or after `lastEventId`). */
       streamLogs: (serviceId: string, options?: StreamOptions) =>
         streamServiceLogs(serviceId, options),
+      /** `GET /services/:id/metrics`: CPU, memory and network per minute, oldest first. */
+      metrics: (serviceId: string, params: { window?: MetricsWindow } = {}) =>
+        call("GET", `/services/${segment(serviceId)}/metrics`, ServiceMetrics, {
+          query: { window: params.window },
+        }),
     },
 
     deployments: {
@@ -380,6 +461,14 @@ export function createLiftClient(options: LiftClientOptions) {
         call("POST", `/services/${segment(serviceId)}/editor/discard`, EditorDiscardResponse, {
           body,
         }),
+      /**
+       * `POST /services/:id/editor/suggestions`: the assistant's rewrite of the selected code.
+       * Nothing changes until the editor applies it (up to a minute).
+       */
+      suggest: (serviceId: string, body: z.input<typeof EditSuggestionBody>) =>
+        call("POST", `/services/${segment(serviceId)}/editor/suggestions`, EditSuggestion, {
+          body,
+        }),
     },
 
     /** BE-15: a project's members; only its owner adds, changes and removes them. */
@@ -443,6 +532,41 @@ export function createLiftClient(options: LiftClientOptions) {
       /** `POST /agent/plans/:id/apply`: creates what the plan says, then the first deployment. */
       apply: (planId: string, body: z.input<typeof ApplyPlanBody>) =>
         call("POST", `/agent/plans/${segment(planId)}/apply`, ApplyPlanResponse, { body }),
+    },
+
+    /** Ask Lift (AI-08, read-only): questions about a project, answered from its status and logs. */
+    chat: {
+      /** `GET /projects/:id/agent/messages`: your newest conversation here, its last 20 messages. */
+      conversation: (projectId: string) =>
+        call("GET", `/projects/${segment(projectId)}/agent/messages`, AgentConversation),
+      /**
+       * `POST /projects/:id/agent/messages`: asks a question, and yields the answer as it comes:
+       * text, the look-ups it makes, and `done` with the saved conversation's ID.
+       */
+      send: askLift,
+      /** `POST /agent/actions/:id/approve`: runs a proposal as you (editors); the card's new state. */
+      approve: (actionId: string) =>
+        call("POST", `/agent/actions/${segment(actionId)}/approve`, ChatAction),
+      /** `POST /agent/actions/:id/reject`: declines a proposal; nothing runs. */
+      reject: (actionId: string) =>
+        call("POST", `/agent/actions/${segment(actionId)}/reject`, ChatAction),
+    },
+
+    /** BE-22: a service's addresses, Lift's generated one and custom domains. */
+    domains: {
+      /** `GET /services/:id/domains`: the generated domain first, then custom ones. */
+      list: (serviceId: string) =>
+        call("GET", `/services/${segment(serviceId)}/domains`, DomainPage),
+      /** `POST /services/:id/domains`: a custom domain, `pending` until its DNS is verified. */
+      create: (serviceId: string, body: z.input<typeof CreateDomainBody>) =>
+        call("POST", `/services/${segment(serviceId)}/domains`, Domain, { body }),
+      /**
+       * `POST /domains/:id/verify`: checks the domain's DNS points at the service; once it does,
+       * it's `active` and the running app starts answering on it (409 says what DNS shows).
+       */
+      verify: (domainId: string) => call("POST", `/domains/${segment(domainId)}/verify`, Domain),
+      /** `DELETE /domains/:id`: a custom domain only; the app stops answering on it. */
+      delete: (domainId: string) => callVoid("DELETE", `/domains/${segment(domainId)}`),
     },
 
     /** Absolute URLs for things the browser opens itself: EventSource, the sign-in redirect. */

@@ -20,6 +20,8 @@ export const TEST_PROMPTS: Prompts = {
   planner: { name: "planner", text: "Test planner prompt.", hash: "000000000000" },
   classifier: { name: "classifier", text: "Test classifier prompt.", hash: "111111111111" },
   autofix: { name: "autofix", text: "Test autofix prompt.", hash: "222222222222" },
+  editor: { name: "editor", text: "Test editor prompt.", hash: "333333333333" },
+  chat: { name: "chat", text: "Test chat prompt.", hash: "444444444444" },
 };
 
 type Scripted = ModelAnswer | ((request: ModelRequest) => ModelAnswer);

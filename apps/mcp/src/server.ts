@@ -7,7 +7,7 @@ export const SERVER_INFO = { name: "lift", version: "0.0.0" } as const;
 
 /** What the server tells a coding agent about itself when it connects. */
 const INSTRUCTIONS =
-  "Lift deploys GitHub repos as running web apps. To put a repo online, call create_project_from_repo, show the person its plan, and confirm only once they agree. For an existing project, start with list_projects. After deploy, create_project_from_repo or rollback, follow the deployment with get_deployment_status (waitSeconds: 50); if it failed, read its diagnosis and get_logs.";
+  "Lift deploys GitHub repos as running web apps. To put a repo online, call create_project_from_repo, show the person its plan, and confirm only once they agree. For an existing project, start with list_projects. After deploy, create_project_from_repo or rollback, follow the deployment with get_deployment_status (waitSeconds: 50); if it failed, read its diagnosis and get_logs. To debug a running app, call get_logs with its serviceId.";
 
 export interface LiftMcpOptions {
   /** Defaults to loadConfig(): LIFT_TOKEN and LIFT_API_URL, then the CLI's config file. */

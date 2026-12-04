@@ -12,10 +12,12 @@ import { api } from "@/lib/api";
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
+  usePathname: () => "/projects",
 }));
 vi.mock("@/lib/api", () => ({
   api: {
     me: vi.fn(),
+    health: vi.fn(),
     logout: vi.fn(),
     urls: { githubSignIn: () => "/api/v1/auth/github/start" },
   },
@@ -31,6 +33,7 @@ function renderWithQueries(ui: ReactNode) {
 beforeEach(() => {
   // Nobody is signed in: the top bar has no user menu, and the sign-in page stays put.
   vi.mocked(api.me).mockRejectedValue(new Error("401"));
+  vi.mocked(api.health).mockResolvedValue({ status: "ok" });
 });
 
 afterEach(() => {
@@ -39,14 +42,28 @@ afterEach(() => {
 });
 
 describe("the wordmark", () => {
-  it("is in the top bar, linking to the projects", () => {
+  it("is in the sidebar and the phone's top bar, linking to the projects", () => {
     renderWithQueries(
       <AppShell>
         <p>Page</p>
       </AppShell>,
     );
+    // Both are in the page; CSS shows the sidebar on wide screens and the bar on phones.
+    const homes = screen.getAllByRole("link", { name: "Lift" });
+    expect(homes).toHaveLength(2);
+    for (const home of homes) {
+      expect(home.getAttribute("href")).toBe("/projects");
+      expect(home.querySelector("img")?.getAttribute("src")).toBe(WORDMARK);
+    }
+  });
+
+  it("is in the editor's top bar too", () => {
+    renderWithQueries(
+      <AppShell wide>
+        <p>Editor</p>
+      </AppShell>,
+    );
     const home = screen.getByRole("link", { name: "Lift" });
-    expect(home.getAttribute("href")).toBe("/projects");
     expect(home.querySelector("img")?.getAttribute("src")).toBe(WORDMARK);
   });
 

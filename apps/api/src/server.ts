@@ -17,18 +17,23 @@ import { routeGuard } from "./plugins/scopes";
 import { internalAgentRoutes } from "./routes/internal/agent";
 import { internalDatabaseRoutes } from "./routes/internal/databases";
 import { internalDeploymentRoutes } from "./routes/internal/deployments";
+import { internalMetricRoutes } from "./routes/internal/metrics";
+import { agentChatRoutes } from "./routes/v1/agent-chat";
 import { authRoutes } from "./routes/v1/auth";
 import { cliLoginRoutes } from "./routes/v1/cli-logins";
 import { cspReportRoutes } from "./routes/v1/csp-reports";
 import { databaseRoutes } from "./routes/v1/databases";
 import { deploymentRoutes } from "./routes/v1/deployments";
+import { domainRoutes } from "./routes/v1/domains";
 import { editorRoutes } from "./routes/v1/editor";
+import { editorSuggestionRoutes } from "./routes/v1/editor-suggestions";
 import { eventRoutes } from "./routes/v1/events";
 import { githubRoutes } from "./routes/v1/github";
 import { healthRoutes } from "./routes/v1/health";
 import { logRoutes } from "./routes/v1/logs";
 import { meRoutes } from "./routes/v1/me";
 import { memberRoutes } from "./routes/v1/members";
+import { metricRoutes } from "./routes/v1/metrics";
 import { planRoutes } from "./routes/v1/plans";
 import { projectRoutes } from "./routes/v1/projects";
 import { serviceRoutes } from "./routes/v1/services";
@@ -38,6 +43,7 @@ import { webhookRoutes } from "./routes/v1/webhooks";
 import { createAgentClient } from "./services/agent-client";
 import { createCollabClient } from "./services/collab-client";
 import { createSecretBox } from "./services/crypto";
+import { type DnsResolver, publicDnsResolver } from "./services/domains";
 import { createGithub } from "./services/github";
 
 export interface ServerOptions {
@@ -53,6 +59,8 @@ export interface ServerOptions {
   queuePrefix?: string;
   /** How long an event stream may stay quiet before a heartbeat; tests shorten it. */
   sseHeartbeatMs?: number;
+  /** The DNS lookups that verify custom domains; tests answer them. */
+  dns?: DnsResolver;
 }
 
 /**
@@ -115,6 +123,11 @@ export function buildServer(env: Env, options: ServerOptions = {}) {
     publicUrl,
   });
   app.register(deploymentRoutes, { prefix: API_BASE_PATH, github, secretBox, publicUrl });
+  app.register(domainRoutes, {
+    prefix: API_BASE_PATH,
+    appsDomain: env.APPS_DOMAIN,
+    dns: options.dns ?? publicDnsResolver(),
+  });
   app.register(variableRoutes, { prefix: API_BASE_PATH, secretBox });
   app.register(memberRoutes, { prefix: API_BASE_PATH });
   app.register(editorRoutes, {
@@ -127,6 +140,7 @@ export function buildServer(env: Env, options: ServerOptions = {}) {
   app.register(databaseRoutes, { prefix: API_BASE_PATH, secretBox });
   app.register(webhookRoutes, { prefix: API_BASE_PATH, secretBox });
   app.register(cspReportRoutes, { prefix: API_BASE_PATH });
+  app.register(editorSuggestionRoutes, { prefix: API_BASE_PATH, agent });
   app.register(planRoutes, {
     prefix: API_BASE_PATH,
     github,
@@ -138,6 +152,15 @@ export function buildServer(env: Env, options: ServerOptions = {}) {
   const heartbeatMs = options.sseHeartbeatMs ?? SSE_HEARTBEAT_MS;
   app.register(eventRoutes, { prefix: API_BASE_PATH, heartbeatMs });
   app.register(logRoutes, { prefix: API_BASE_PATH, heartbeatMs });
+  app.register(metricRoutes, { prefix: API_BASE_PATH });
+  app.register(agentChatRoutes, {
+    prefix: API_BASE_PATH,
+    agent,
+    github,
+    secretBox,
+    appsDomain: env.APPS_DOMAIN,
+    heartbeatMs,
+  });
 
   // The worker's routes: reachable only on the private IP, never through Traefik.
   app.register(internalDeploymentRoutes, {
@@ -151,6 +174,7 @@ export function buildServer(env: Env, options: ServerOptions = {}) {
     workerToken: env.WORKER_TOKEN,
     secretBox,
   });
+  app.register(internalMetricRoutes, { prefix: INTERNAL_BASE_PATH, workerToken: env.WORKER_TOKEN });
   // The agent service's routes (AI-06), with AGENT_SERVICE_TOKEN.
   app.register(internalAgentRoutes, {
     prefix: INTERNAL_BASE_PATH,

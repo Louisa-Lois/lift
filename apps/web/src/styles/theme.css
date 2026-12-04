@@ -69,7 +69,9 @@
   /* Brand moments only: the landing hero and empty states, mostly in General and Atmosphere. */
   --font-expressive: "Bricolage Grotesque", "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
 
-  /* The brand kit: 46 colours. */
+  /* The brand kit: 47 colours. */
+  /* Neutral, shared by every palette: light cards and text on coloured buttons. */
+  --lift-cloud-white: #ffffff; /* Cloud White */
   /* General · light (a colour shared with an earlier palette is listed there) */
   --lift-frost: #e6f1fa; /* Frost */
   --lift-architectural-cream: #e2dac2; /* Architectural Cream */
@@ -140,12 +142,12 @@
   /* General · light. */
   --background: var(--lift-frost);
   --foreground: var(--lift-deep-space); /* 17.2:1 */
-  --card: #ffffff; /* neutral white: the one value not in the brand kit */
+  --card: var(--lift-cloud-white); /* Cloud White */
   --card-foreground: var(--lift-deep-space); /* 19.7:1 */
-  --popover: #ffffff; /* neutral white: the one value not in the brand kit */
+  --popover: var(--lift-cloud-white); /* Cloud White */
   --popover-foreground: var(--lift-deep-space);
   --primary: var(--lift-nebula-purple); /* 5.3:1 as text */
-  --primary-foreground: #ffffff; /* neutral white: the one value not in the brand kit */
+  --primary-foreground: var(--lift-cloud-white); /* Cloud White */
   --secondary: var(--lift-architectural-cream);
   --secondary-foreground: var(--lift-deep-space); /* 14.1:1 */
   --muted: var(--lift-architectural-cream);
@@ -161,10 +163,10 @@
   --chart-3: var(--lift-cobalt-sky);
   --chart-4: var(--lift-stormy-teal);
   --chart-5: var(--lift-heat-marker);
-  --sidebar: #ffffff; /* neutral white: the one value not in the brand kit */
+  --sidebar: var(--lift-cloud-white); /* Cloud White */
   --sidebar-foreground: var(--lift-deep-space);
   --sidebar-primary: var(--lift-nebula-purple);
-  --sidebar-primary-foreground: #ffffff; /* neutral white: the one value not in the brand kit */
+  --sidebar-primary-foreground: var(--lift-cloud-white); /* Cloud White */
   --sidebar-accent: var(--lift-architectural-cream);
   --sidebar-accent-foreground: var(--lift-deep-space);
   --sidebar-border: var(--lift-dawn-lavender);
@@ -199,9 +201,12 @@
   --source-agent: var(--lift-deep-azure);
   --db-postgres: var(--lift-deep-azure);
   --db-redis: var(--lift-claret);
-  --heading-weight: 700;
-  --heading-tracking: -0.01em;
+  /* General: the full voice. Bricolage Grotesque ExtraBold, tight. */
+  --heading-weight: 800;
+  --heading-tracking: -0.025em;
+  --heading-leading: 1.05;
   --label-case: none;
+  --label-tracking: 0.02em;
   /* Zone headlines: Bricolage where Expressive belongs (General, Atmosphere), Space Grotesk elsewhere. */
   --zone-display-font: var(--font-expressive);
 }
@@ -288,7 +293,7 @@
   --popover: var(--lift-frosted-mint);
   --popover-foreground: var(--lift-dark-green);
   --primary: var(--lift-stormy-teal); /* 4.6:1 as text */
-  --primary-foreground: #ffffff; /* neutral white: the one value not in the brand kit */
+  --primary-foreground: var(--lift-cloud-white); /* Cloud White */
   --secondary: var(--lift-architectural-cream);
   --secondary-foreground: var(--lift-dark-green); /* 10.0:1 */
   --muted: var(--lift-architectural-cream);
@@ -307,14 +312,17 @@
   --sidebar: var(--lift-frosted-mint);
   --sidebar-foreground: var(--lift-dark-green);
   --sidebar-primary: var(--lift-stormy-teal);
-  --sidebar-primary-foreground: #ffffff; /* neutral white: the one value not in the brand kit */
+  --sidebar-primary-foreground: var(--lift-cloud-white); /* Cloud White */
   --sidebar-accent: var(--lift-dawn-lavender);
   --sidebar-accent-foreground: var(--lift-dark-green);
   --sidebar-border: var(--lift-dawn-lavender);
   --sidebar-ring: var(--lift-stormy-teal);
+  /* Ground: the quietest. Space Grotesk Medium, generous line-height, no Expressive. */
   --heading-weight: 500;
-  --heading-tracking: 0;
+  --heading-tracking: -0.005em;
+  --heading-leading: 1.3;
   --label-case: none;
+  --label-tracking: 0;
   /* Zone headlines: Bricolage where Expressive belongs (General, Atmosphere), Space Grotesk elsewhere. */
   --zone-display-font: var(--font-display);
 }
@@ -359,12 +367,12 @@
 .zone-atmosphere {
   --background: var(--lift-icy-aqua);
   --foreground: var(--lift-deep-space); /* 14.2:1 */
-  --card: #ffffff; /* neutral white: the one value not in the brand kit */
+  --card: var(--lift-cloud-white); /* Cloud White */
   --card-foreground: var(--lift-deep-space); /* 19.7:1 */
-  --popover: #ffffff; /* neutral white: the one value not in the brand kit */
+  --popover: var(--lift-cloud-white); /* Cloud White */
   --popover-foreground: var(--lift-deep-space);
   --primary: var(--lift-deep-azure); /* 5.7:1 as text */
-  --primary-foreground: #ffffff; /* neutral white: the one value not in the brand kit */
+  --primary-foreground: var(--lift-cloud-white); /* Cloud White */
   --secondary: var(--lift-frost);
   --secondary-foreground: var(--lift-deep-space); /* 17.2:1 */
   --muted: var(--lift-frost);
@@ -380,17 +388,20 @@
   --chart-3: var(--lift-deep-azure);
   --chart-4: var(--lift-iced-denim);
   --chart-5: var(--lift-twilight-violet);
-  --sidebar: #ffffff; /* neutral white: the one value not in the brand kit */
+  --sidebar: var(--lift-cloud-white); /* Cloud White */
   --sidebar-foreground: var(--lift-deep-space);
   --sidebar-primary: var(--lift-deep-azure);
-  --sidebar-primary-foreground: #ffffff; /* neutral white: the one value not in the brand kit */
+  --sidebar-primary-foreground: var(--lift-cloud-white); /* Cloud White */
   --sidebar-accent: var(--lift-sky-wash);
   --sidebar-accent-foreground: var(--lift-deep-space);
   --sidebar-border: var(--lift-sky-blue);
   --sidebar-ring: var(--lift-deep-azure);
-  --heading-weight: 600;
-  --heading-tracking: 0.01em;
+  /* Atmosphere: conversational. Bricolage Grotesque Medium, slightly loose. */
+  --heading-weight: 500;
+  --heading-tracking: 0.012em;
+  --heading-leading: 1.15;
   --label-case: none;
+  --label-tracking: 0.01em;
   /* Zone headlines: Bricolage where Expressive belongs (General, Atmosphere), Space Grotesk elsewhere. */
   --zone-display-font: var(--font-expressive);
 }
@@ -435,12 +446,12 @@
 .zone-orbit {
   --background: var(--lift-tangerine-tide);
   --foreground: var(--lift-deep-space); /* 8.5:1 */
-  --card: #ffffff; /* neutral white: the one value not in the brand kit */
+  --card: var(--lift-cloud-white); /* Cloud White */
   --card-foreground: var(--lift-deep-space); /* 19.7:1 */
-  --popover: #ffffff; /* neutral white: the one value not in the brand kit */
+  --popover: var(--lift-cloud-white); /* Cloud White */
   --popover-foreground: var(--lift-deep-space);
   --primary: var(--lift-deep-violet); /* 4.8:1 as text */
-  --primary-foreground: #ffffff; /* neutral white: the one value not in the brand kit */
+  --primary-foreground: var(--lift-cloud-white); /* Cloud White */
   --secondary: var(--lift-starlight-gold);
   --secondary-foreground: var(--lift-deep-space); /* 14.1:1 */
   --muted: var(--lift-starlight-gold);
@@ -456,10 +467,10 @@
   --chart-3: var(--lift-tangerine-tide);
   --chart-4: var(--lift-electric-teal);
   --chart-5: var(--lift-orchid-dream);
-  --sidebar: #ffffff; /* neutral white: the one value not in the brand kit */
+  --sidebar: var(--lift-cloud-white); /* Cloud White */
   --sidebar-foreground: var(--lift-deep-space);
   --sidebar-primary: var(--lift-deep-violet);
-  --sidebar-primary-foreground: #ffffff; /* neutral white: the one value not in the brand kit */
+  --sidebar-primary-foreground: var(--lift-cloud-white); /* Cloud White */
   --sidebar-accent: var(--lift-starlight-gold);
   --sidebar-accent-foreground: var(--lift-deep-space);
   --sidebar-border: var(--lift-coral-kiss);
@@ -477,9 +488,12 @@
   --log-runtime: var(--lift-abyssal-teal);
   --source-you: var(--lift-deep-violet);
   --source-database: var(--lift-abyssal-teal);
+  /* Orbit: precise. Space Grotesk Bold, tight, labels in capitals. No Expressive. */
   --heading-weight: 700;
-  --heading-tracking: 0.06em;
+  --heading-tracking: -0.035em;
+  --heading-leading: 1.05;
   --label-case: uppercase;
+  --label-tracking: 0.1em;
   /* Zone headlines: Bricolage where Expressive belongs (General, Atmosphere), Space Grotesk elsewhere. */
   --zone-display-font: var(--font-display);
 }
@@ -531,4 +545,44 @@
   --log-runtime: var(--lift-icy-aqua);
   --source-you: var(--lift-moonlit-lilac);
   --source-database: var(--lift-pistachio);
+}
+
+/* Overlays behind dialogs and sheets, and every shadow, are Deep Space rather than black. */
+:root {
+  --overlay: color-mix(in oklab, var(--lift-deep-space) 45%, transparent);
+}
+@theme inline {
+  --shadow-2xs: 0 1px color-mix(in oklab, var(--lift-deep-space) 5%, transparent);
+  --shadow-xs: 0 1px 2px 0 color-mix(in oklab, var(--lift-deep-space) 5%, transparent);
+  --shadow-sm:
+    0 1px 3px 0 color-mix(in oklab, var(--lift-deep-space) 10%, transparent),
+    0 1px 2px -1px color-mix(in oklab, var(--lift-deep-space) 10%, transparent);
+  --shadow-md:
+    0 4px 6px -1px color-mix(in oklab, var(--lift-deep-space) 10%, transparent),
+    0 2px 4px -2px color-mix(in oklab, var(--lift-deep-space) 10%, transparent);
+  --shadow-lg:
+    0 10px 15px -3px color-mix(in oklab, var(--lift-deep-space) 10%, transparent),
+    0 4px 6px -4px color-mix(in oklab, var(--lift-deep-space) 10%, transparent);
+  --shadow-xl:
+    0 20px 25px -5px color-mix(in oklab, var(--lift-deep-space) 10%, transparent),
+    0 8px 10px -6px color-mix(in oklab, var(--lift-deep-space) 10%, transparent);
+  --shadow-2xl: 0 25px 50px -12px color-mix(in oklab, var(--lift-deep-space) 25%, transparent);
+}
+
+/* A zone's headline voice and its small labels: use these so each zone's type personality shows. */
+.zone-display {
+  font-family: var(--zone-display-font);
+  font-weight: var(--heading-weight);
+  letter-spacing: var(--heading-tracking);
+  line-height: var(--heading-leading);
+}
+.zone-display-strong {
+  font-weight: var(--heading-weight);
+}
+.zone-display .font-normal {
+  font-weight: 400;
+}
+.zone-label {
+  text-transform: var(--label-case);
+  letter-spacing: var(--label-tracking);
 }

@@ -103,7 +103,7 @@ describe("the project canvas", () => {
     expect(screen.queryByRole("button", { name: /^Deploy / })).toBeNull();
     expect(screen.queryByRole("button", { name: /Add Postgres/ })).toBeNull();
     const card = screen.getByRole("link", { name: "web" }).closest("[data-canvas-node]");
-    expect(within(card as HTMLElement).getByText(/Last deploy/)).toBeTruthy();
+    expect(within(card as HTMLElement).getByText(/Live ·|Last deploy/)).toBeTruthy();
   });
 
   it("tells screen readers when a service's status changes", () => {

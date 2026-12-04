@@ -58,7 +58,7 @@ describe("VariablesTab", () => {
     renderTab(false);
     const database = await row("DATABASE_URL");
     expect(within(database).getByText("database")).toBeTruthy();
-    expect(within(await row("RAILPACK_NODE_VERSION")).getByText("agent")).toBeTruthy();
+    expect(within(await row("RAILPACK_NODE_VERSION")).getByText("By Lift")).toBeTruthy();
     expect(within(await row("NEXT_PUBLIC_API_URL")).getByText("you")).toBeTruthy();
     expect(document.body.textContent).not.toContain(plainValue("SESSION_SECRET"));
     expect(screen.queryByRole("button", { name: /Show / })).toBeNull();

@@ -5,29 +5,16 @@ import {
   AUTOFIX_MAX_FIXES,
   type Deployment,
   type Diagnosis,
-  type FailureCategory,
   type LogEntry,
 } from "@lift/shared";
-import { Loader2Icon, SparklesIcon } from "lucide-react";
+import { CheckIcon, LightbulbIcon } from "lucide-react";
 import Link from "next/link";
 import { AnsiLine } from "@/components/ansi-line";
-import { Badge } from "@/components/ui/badge";
+import { AiMark } from "@/components/atmosphere/ai-mark";
+import { Pup, type PupPose } from "@/components/brand/pup";
+import "@/components/atmosphere/atmosphere.css";
+import { CATEGORY } from "@/lib/failure-categories";
 import { DIAGNOSIS_WAIT_MS } from "@/lib/hooks/use-diagnosis";
-
-const CATEGORY: Record<FailureCategory, string> = {
-  missing_env_var: "Missing variable",
-  wrong_port: "Wrong port",
-  wrong_start_command: "Wrong start command",
-  wrong_build_command: "Wrong build command",
-  node_version: "Node version",
-  python_version: "Python version",
-  missing_dependency: "Missing dependency",
-  lockfile_mismatch: "Lockfile mismatch",
-  healthcheck_timeout: "Health check timeout",
-  out_of_memory: "Out of memory",
-  code_error: "Code error",
-  unknown: "Unclear",
-};
 
 /**
  * Whether autofix may still be looking at a failure: the app's own failure (not Lift's), on a
@@ -63,91 +50,126 @@ export function DiagnosisCard({
     return (
       <section
         aria-label="AI diagnosis"
-        className="flex items-center gap-2 rounded-lg border px-4 py-3 text-muted-foreground text-sm"
+        className="zone-atmosphere diagnosis-card flex items-center gap-4 px-5 py-4"
       >
-        <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-        Lift is looking at this failure…
+        <Pup pose="thinking" className="w-14 shrink-0" />
+        <p className="flex items-center gap-2" role="status">
+          <AiMark className="size-4" twinkle />
+          Lift is looking at this failure…
+        </p>
       </section>
     );
   }
   const done = diagnosis.actions.filter((action) => action.status === "completed");
   const proposed = diagnosis.actions.filter((action) => action.status === "proposed");
+  const state = STATE[diagnosis.status];
   return (
     <section
       aria-label="AI diagnosis"
-      className="flex flex-col gap-3 rounded-lg border bg-card px-4 py-3 text-sm"
+      className="zone-atmosphere diagnosis-card flex flex-col gap-4 p-5 sm:flex-row sm:gap-5"
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <SparklesIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-        <h2 className="font-medium">What went wrong</h2>
-        <Badge variant="outline">{CATEGORY[diagnosis.category]}</Badge>
-      </div>
-      <p>{diagnosis.summary}</p>
-      {diagnosis.evidence.length > 0 ? (
-        <ul
-          aria-label="Evidence"
-          className="flex flex-col rounded-md bg-muted/50 py-1 font-mono text-xs"
-        >
-          {diagnosis.evidence.map((n) => (
-            <li key={n}>
-              <button
-                type="button"
-                onClick={() => onEvidence(n)}
-                className="flex w-full gap-3 px-2 py-0.5 text-left hover:bg-muted"
-              >
-                <span className="shrink-0 text-muted-foreground">line {n}</span>
-                <span className="min-w-0 truncate">
-                  <AnsiLine text={lines[n - 1]?.line ?? ""} />
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {done.length > 0 ? (
-        <div className="flex flex-col gap-1">
-          <p className="font-medium">
-            Attempt {diagnosis.attempt} of {AUTOFIX_MAX_FIXES}: what Lift did
-          </p>
-          <ul className="list-disc pl-5">
-            {done.map((action) => (
-              <li key={`${action.id}-${action.summary}`}>
-                {action.summary}
-                {action.deploymentId ? (
-                  <>
-                    {" · "}
-                    <Link
-                      href={`/p/${projectId}/deployments/${action.deploymentId}`}
-                      className="underline underline-offset-4"
-                    >
-                      Open the new deployment
-                    </Link>
-                  </>
-                ) : null}
+      <Pup pose={state.pose} className="w-16 shrink-0 self-start sm:w-20" />
+      <div className="flex min-w-0 flex-1 flex-col gap-3 text-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <AiMark className="size-5" />
+          <h2 className="zone-display text-xl">What went wrong</h2>
+          <span className="ai-badge">{CATEGORY[diagnosis.category]}</span>
+          <span className="diagnosis-state" data-status={diagnosis.status}>
+            {state.label}
+          </span>
+        </div>
+        <p className="text-base leading-relaxed">{diagnosis.summary}</p>
+        {diagnosis.evidence.length > 0 ? (
+          <ul aria-label="Evidence" className="evidence">
+            {diagnosis.evidence.map((n) => (
+              <li key={n}>
+                <button type="button" onClick={() => onEvidence(n)} className="evidence-line">
+                  <span className="evidence-number">line {n}</span>
+                  <span className="min-w-0 truncate">
+                    <AnsiLine text={lines[n - 1]?.line ?? ""} />
+                  </span>
+                </button>
               </li>
             ))}
           </ul>
-        </div>
-      ) : null}
-      {proposed.length > 0 ? (
-        <div className="flex flex-col gap-1">
-          <p className="font-medium">Suggestions Lift didn't apply</p>
-          <ul className="list-disc pl-5">
-            {proposed.map((action) => (
-              <li key={`${action.id}-${action.summary}`}>{action.summary}</li>
-            ))}
-          </ul>
-          <p className="text-muted-foreground text-xs">
-            Change them in the service's settings or Variables, then deploy.
+        ) : null}
+        {done.length > 0 ? (
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="font-medium">
+                Attempt {diagnosis.attempt} of {AUTOFIX_MAX_FIXES}: what Lift did
+              </p>
+              <span className="attempts" aria-hidden="true">
+                {Array.from({ length: AUTOFIX_MAX_FIXES }, (_, index) => (
+                  <span
+                    // biome-ignore lint/suspicious/noArrayIndexKey: a fixed row of dots
+                    key={index}
+                    data-state={
+                      index + 1 < diagnosis.attempt
+                        ? "used"
+                        : index + 1 === diagnosis.attempt
+                          ? "current"
+                          : undefined
+                    }
+                  />
+                ))}
+              </span>
+            </div>
+            <ul className="flex flex-col gap-1.5">
+              {done.map((action) => (
+                <li key={`${action.id}-${action.summary}`} className="flex gap-2">
+                  <CheckIcon
+                    className="mt-0.5 size-4 shrink-0 text-(--status-active)"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {action.summary}
+                    {action.deploymentId ? (
+                      <>
+                        {" · "}
+                        <Link
+                          href={`/p/${projectId}/deployments/${action.deploymentId}`}
+                          className="font-medium text-primary underline underline-offset-4"
+                        >
+                          Open the new deployment
+                        </Link>
+                      </>
+                    ) : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        {proposed.length > 0 ? (
+          <div className="suggestions flex flex-col gap-1.5">
+            <p className="font-medium">Suggestions Lift didn't apply</p>
+            <ul className="flex flex-col gap-1.5">
+              {proposed.map((action) => (
+                <li key={`${action.id}-${action.summary}`} className="flex gap-2">
+                  <LightbulbIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  {action.summary}
+                </li>
+              ))}
+            </ul>
+            <p className="text-muted-foreground text-xs">
+              Change them in the service's settings or Variables, then deploy.
+            </p>
+          </div>
+        ) : null}
+        {diagnosis.status === "needs_human" ? (
+          <p className="text-muted-foreground">
+            Lift didn't change anything. The lines above show where to look; once it's fixed, deploy
+            again.
           </p>
-        </div>
-      ) : null}
-      {diagnosis.status === "needs_human" ? (
-        <p className="text-muted-foreground">
-          Lift didn't change anything. The lines above show where to look; once it's fixed, deploy
-          again.
-        </p>
-      ) : null}
+        ) : null}
+      </div>
     </section>
   );
 }
+
+const STATE: Record<Diagnosis["status"], { label: string; pose: PupPose }> = {
+  fixed: { label: "Lift made a change and redeployed", pose: "building" },
+  proposed: { label: "Lift has suggestions", pose: "thinking" },
+  needs_human: { label: "Needs you", pose: "confused" },
+};

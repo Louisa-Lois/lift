@@ -1,0 +1,168 @@
+/*
+ * The General screens' brand (UI-03): organic shapes instead of plain boxes, the night sky, an
+ * orbit around the pup. Every colour is a brand-kit variable.
+ */
+
+/* ── Shapes ──────────────────────────────────────────────────────────────── */
+/* A wide, soft blob for page heroes */
+.shape-blob-wide {
+  border-radius: 2.75rem 6rem 3rem 5.5rem / 3.5rem 3rem 5rem 3rem;
+}
+/* The round blob of the sign-in card, for one focused thing on a page */
+.shape-blob-round {
+  border-radius: 58% 42% 52% 48% / 44% 52% 48% 56%;
+}
+/* A pebble: a card with uneven, soft corners */
+.shape-pebble {
+  border-radius: 1.5rem 2.25rem 1.5rem 2rem / 1.75rem 1.5rem 2.25rem 1.5rem;
+}
+@media (max-width: 639px) {
+  .shape-blob-wide {
+    border-radius: 2rem 3.5rem 2.25rem 3rem / 2.5rem 2rem 3rem 2rem;
+  }
+  .shape-blob-round {
+    border-radius: 3rem 6rem 3.5rem 5rem / 4rem 3rem 5rem 3.5rem;
+  }
+}
+
+/* ── The night sky ───────────────────────────────────────────────────────── */
+.page-hero,
+.night-sky {
+  background:
+    radial-gradient(
+      90% 120% at 100% 0%,
+      color-mix(in oklab, var(--primary) 24%, transparent),
+      transparent 60%
+    ),
+    radial-gradient(
+      70% 90% at 0% 100%,
+      color-mix(in oklab, var(--lift-coral-kiss) 12%, transparent),
+      transparent 65%
+    ),
+    linear-gradient(135deg, var(--card), color-mix(in oklab, var(--card) 70%, var(--background)));
+}
+.page-hero-stars {
+  position: absolute;
+  inset: 0;
+  opacity: 0.6;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 22%, var(--lift-starlight-gold), transparent),
+    radial-gradient(1px 1px at 28% 70%, var(--lift-frost), transparent),
+    radial-gradient(1.5px 1.5px at 46% 30%, var(--lift-frost), transparent),
+    radial-gradient(1px 1px at 55% 85%, var(--lift-frost), transparent),
+    radial-gradient(1px 1px at 63% 78%, var(--lift-starlight-gold), transparent),
+    radial-gradient(1.5px 1.5px at 74% 18%, var(--lift-frost), transparent),
+    radial-gradient(1px 1px at 88% 56%, var(--lift-frost), transparent),
+    radial-gradient(1px 1px at 94% 12%, var(--lift-starlight-gold), transparent);
+}
+:root:not(.dark) .page-hero-stars {
+  background-image:
+    radial-gradient(2px 2px at 12% 22%, var(--lift-nebula-purple), transparent),
+    radial-gradient(1.5px 1.5px at 46% 30%, var(--lift-cobalt-sky), transparent),
+    radial-gradient(2px 2px at 74% 18%, var(--lift-coral-kiss), transparent),
+    radial-gradient(1.5px 1.5px at 94% 12%, var(--lift-nebula-purple), transparent);
+  opacity: 0.35;
+}
+
+/* ── The pup in orbit, on the right of a hero ────────────────────────────── */
+.page-hero-orbit {
+  position: absolute;
+  right: 0.5rem;
+  bottom: -1.25rem;
+  width: 14rem;
+  height: 11rem;
+  pointer-events: none;
+}
+/* The orbit: a dashed ellipse, with a small planet travelling along it */
+.page-hero-orbit-ring {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-12deg);
+}
+.page-hero-orbit-path {
+  position: absolute;
+  inset: 22% 0 8%;
+  border: 1.5px dashed color-mix(in oklab, var(--primary) 45%, transparent);
+  border-radius: 50%;
+}
+.page-hero-orbit-planet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 30% 30%,
+    var(--lift-tangerine-tide),
+    var(--lift-coral-kiss)
+  );
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--lift-tangerine-tide) 20%, transparent);
+  /* The same ellipse as the path: 14rem × 11rem box, inset 22% top and 8% bottom */
+  offset-path: path("M 0 100 A 112 62 0 1 1 224 100 A 112 62 0 1 1 0 100");
+  offset-rotate: 0deg;
+  animation: page-hero-planet 16s linear infinite;
+}
+.page-hero-pup {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 7.5rem;
+  translate: -50% 0;
+}
+@keyframes page-hero-planet {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+@media (min-width: 768px) {
+  /* Room for the pup's orbit beside the actions */
+  .page-hero > .page-hero-body {
+    padding-right: 15rem;
+  }
+}
+@media (max-width: 767px) {
+  .page-hero-orbit {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    margin: -1rem 0 -0.75rem auto;
+    width: 9rem;
+    height: 7.5rem;
+  }
+  .page-hero-pup {
+    width: 5rem;
+  }
+  .page-hero-orbit-planet {
+    width: 1rem;
+    height: 1rem;
+    offset-path: path("M 0 68 A 72 42 0 1 1 144 68 A 72 42 0 1 1 0 68");
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-hero-orbit-planet {
+    animation: none;
+    offset-distance: 12%;
+  }
+}
+
+/* ── A project's planet ──────────────────────────────────────────────────── */
+.planet-mark {
+  position: relative;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, var(--planet-a), var(--planet-b) 70%);
+  box-shadow: inset -0.35rem -0.3rem 0.5rem
+    color-mix(in oklab, var(--lift-deep-space) 35%, transparent);
+}
+.planet-mark::after {
+  content: "";
+  position: absolute;
+  inset: 38% -22%;
+  border: 2px solid color-mix(in oklab, var(--planet-ring) 85%, transparent);
+  border-radius: 50%;
+  transform: rotate(-18deg);
+}

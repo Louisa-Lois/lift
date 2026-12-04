@@ -155,6 +155,35 @@ export type EditorDiscardBody = z.infer<typeof EditorDiscardBody>;
 export const EditorDiscardResponse = z.object({ paths: z.array(FilePath) });
 export type EditorDiscardResponse = z.infer<typeof EditorDiscardResponse>;
 
+/** The most code one AI edit may rewrite, and the most it may read on each side of it. */
+export const AI_EDIT_LIMITS = {
+  instructionChars: 500,
+  selectionChars: 20_000,
+  contextChars: 8_000,
+} as const;
+
+/**
+ * `POST /services/:id/editor/suggestions` (editors), and the agent's `POST /edits`: the
+ * assistant's rewrite of `selection`, the code selected in `path`, following `instruction`.
+ * `before` and `after` are the code around it, read for context only. Nothing changes until the
+ * person accepts the suggestion in the editor, which writes it into the shared document.
+ */
+export const EditSuggestionBody = z.strictObject({
+  path: FilePath,
+  instruction: z.string().trim().min(1).max(AI_EDIT_LIMITS.instructionChars),
+  selection: z.string().min(1).max(AI_EDIT_LIMITS.selectionChars),
+  before: z.string().max(AI_EDIT_LIMITS.contextChars).default(""),
+  after: z.string().max(AI_EDIT_LIMITS.contextChars).default(""),
+});
+export type EditSuggestionBody = z.infer<typeof EditSuggestionBody>;
+
+/** The replacement for the selection, and one sentence on what it changes. */
+export const EditSuggestion = z.object({
+  replacement: z.string(),
+  summary: z.string(),
+});
+export type EditSuggestion = z.infer<typeof EditSuggestion>;
+
 // ── The collab server's internal routes ───────────────────────────────────────────────────────
 // Only the API calls them, on the internal network, with `Authorization: Bearer {COLLAB_SECRET}`.
 // The collab server holds the live text of every open document (the database copy lags by up to

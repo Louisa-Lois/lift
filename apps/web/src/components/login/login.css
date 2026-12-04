@@ -1,0 +1,384 @@
+/*
+ * The sign-in page: a lift-off from the Ground through the Atmosphere into Orbit.
+ * Every colour is a brand-kit variable from theme.css; nothing is hard-coded here.
+ * --rh is the rocket's height, and every part of the crew is sized from it.
+ */
+
+.ascent {
+  --rh: 34vh;
+  --lift-ease: cubic-bezier(0.65, 0, 0.35, 1);
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--lift-deep-space);
+}
+
+/* The strip of three skies; Orbit on top, Ground at the bottom. */
+.ascent-strip {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 300%;
+  transform: translateY(-66.6667%);
+  transition:
+    transform 3.2s var(--lift-ease),
+    opacity 0.7s ease;
+}
+.ascent[data-phase="atmosphere"] .ascent-strip {
+  transform: translateY(-33.3333%);
+}
+.ascent[data-phase="orbit"] .ascent-strip {
+  transform: translateY(0);
+}
+
+.ascent-band {
+  position: relative;
+  height: 33.3334%;
+  overflow: hidden;
+}
+.ascent-band--orbit {
+  background: linear-gradient(
+    to bottom,
+    var(--lift-deep-space) 0%,
+    var(--lift-void-indigo) 65%,
+    var(--lift-midnight-nebula) 100%
+  );
+}
+.ascent-band--atmosphere {
+  background: linear-gradient(
+    to bottom,
+    var(--lift-midnight-nebula) 0%,
+    var(--lift-prussian-blue) 38%,
+    var(--lift-orchid-dream) 78%,
+    var(--lift-claret) 100%
+  );
+}
+.ascent-band--ground {
+  background: linear-gradient(
+    to bottom,
+    var(--lift-claret) 0%,
+    var(--lift-rain-boots) 58%,
+    var(--lift-heat-marker) 76%,
+    var(--lift-sunlit-amber) 92%
+  );
+}
+.ascent-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.ascent-twinkle {
+  animation: ascent-twinkle 3.4s ease-in-out infinite alternate;
+}
+.ascent-twinkle:nth-child(3n) {
+  animation-delay: -1.7s;
+}
+
+/* The launch pad scrolls away with the Ground. */
+.ascent-pad {
+  position: absolute;
+  right: 10vw;
+  bottom: 0;
+  width: calc(var(--rh) * 1.2);
+  height: calc(var(--rh) * 0.48);
+}
+.ascent-pad-top {
+  position: absolute;
+  top: 0;
+  left: 18%;
+  right: 18%;
+  height: calc(var(--rh) * 0.045);
+  border-radius: 999px;
+  background: var(--lift-architectural-cream);
+  box-shadow: 0 calc(var(--rh) * 0.045) 0 var(--lift-shadow-grey);
+}
+.ascent-pad-tower {
+  position: absolute;
+  bottom: 0;
+  right: 6%;
+  width: calc(var(--rh) * 0.06);
+  height: calc(var(--rh) * 1.05);
+  border-radius: 4px 4px 0 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--lift-shadow-grey) 0 10px,
+    var(--lift-architectural-cream) 10px 13px
+  );
+}
+
+/* The rocket and the pup stay in place on screen while the sky moves past them. */
+.ascent-crew {
+  position: absolute;
+  right: 10vw;
+  bottom: 0;
+  width: calc(var(--rh) * 1.2);
+  height: 100%;
+  transition: opacity 0.7s ease;
+}
+.ascent[data-resetting] .ascent-strip,
+.ascent[data-resetting] .ascent-crew {
+  opacity: 0;
+  transition-property: opacity;
+}
+
+.ascent-rocket {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--rh) * 0.14);
+  height: var(--rh);
+  width: calc(var(--rh) * 0.403);
+  margin-left: calc(var(--rh) * -0.2015);
+  transition: transform 3.2s var(--lift-ease);
+}
+.ascent-rocket-art {
+  position: relative;
+  display: block;
+  height: 100%;
+  width: 100%;
+}
+.ascent[data-phase="atmosphere"] .ascent-rocket {
+  transform: translateY(calc(var(--rh) * -0.45));
+}
+.ascent[data-phase="orbit"] .ascent-rocket {
+  transform: translateY(calc(var(--rh) * -0.62));
+}
+.ascent:not([data-phase="ground"]) .ascent-rocket-art {
+  animation: ascent-bob 2.6s ease-in-out infinite alternate;
+}
+
+/* The flame is out on the pad and burns in flight. */
+.ascent-flame {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  transform: scaleY(0);
+  transition: transform 0.9s ease;
+}
+.ascent:not([data-phase="ground"]) .ascent-flame {
+  transform: scaleY(1);
+  animation: ascent-flicker 0.18s ease-in-out infinite alternate;
+}
+.ascent-exhaust {
+  position: absolute;
+  top: 92%;
+  left: 50%;
+  width: calc(var(--rh) * 0.16);
+  height: calc(var(--rh) * 1.6);
+  margin-left: calc(var(--rh) * -0.08);
+  border-radius: 50% 50% 40% 40%;
+  background: linear-gradient(
+    to bottom,
+    var(--lift-sunlit-amber),
+    var(--lift-heat-marker) 25%,
+    transparent
+  );
+  filter: blur(10px);
+  opacity: 0;
+  transform: scaleY(0);
+  transform-origin: top;
+  transition:
+    transform 1.6s ease,
+    opacity 1.6s ease;
+}
+.ascent[data-phase="atmosphere"] .ascent-exhaust {
+  opacity: 0.55;
+  transform: scaleY(1);
+}
+.ascent[data-phase="orbit"] .ascent-exhaust {
+  opacity: 0.25;
+  transform: scaleY(0.6);
+}
+
+/* The pup: waits on the Ground, leaps aboard in the Atmosphere, gazes at the stars in Orbit. */
+.ascent-pup {
+  position: absolute;
+  left: 50%;
+  width: calc(var(--rh) * 0.5);
+  height: auto;
+  opacity: 0;
+  transition:
+    opacity 0.8s ease,
+    transform 1.6s var(--lift-ease);
+}
+.ascent-pup[data-on] {
+  opacity: 1;
+}
+.ascent-pup--ground {
+  bottom: calc(var(--rh) * 0.03);
+  margin-left: calc(var(--rh) * -0.78);
+  transform: translateY(20%);
+}
+.ascent-pup--ground[data-on] {
+  transform: none;
+  transition-delay: 0.6s;
+}
+/* The 3D rocket draws over the 2D one, then the 2D one steps aside. */
+.ascent-rocket-3d {
+  position: absolute;
+  left: calc(50% - var(--rh) * 0.8);
+  top: calc(var(--rh) * -0.4);
+  width: calc(var(--rh) * 1.6);
+  height: calc(var(--rh) * 2.6);
+  pointer-events: none;
+}
+.ascent[data-3d] .ascent-rocket-art {
+  opacity: 0;
+}
+.ascent[data-3d] .ascent-rocket {
+  /* The 3D model shakes and rolls itself */
+  animation: none;
+}
+
+/* Aboard: the pup leaps onto the rocket's side at lift-off, blown along by the wind. */
+.ascent-pup--atmosphere {
+  bottom: calc(var(--rh) * 0.68);
+  margin-left: calc(var(--rh) * -0.62);
+  width: calc(var(--rh) * 0.56);
+  transform: translate(-30%, 50%) rotate(-20deg) scale(0.8);
+}
+.ascent-pup--atmosphere[data-on] {
+  transform: none;
+  transition-delay: 1.2s;
+  animation: ascent-wind 0.5s ease-in-out 2.4s infinite alternate;
+}
+.ascent-pup--orbit {
+  bottom: calc(var(--rh) * 1.05);
+  margin-left: calc(var(--rh) * -0.66);
+  transform: translateY(30%);
+}
+.ascent-pup--orbit[data-on] {
+  transform: none;
+  transition-delay: 1.6s;
+  animation: ascent-float 4s ease-in-out 3.2s infinite alternate;
+}
+
+@keyframes ascent-wind {
+  from {
+    translate: 0 0;
+    rotate: -2deg;
+  }
+  to {
+    translate: calc(var(--rh) * -0.015) calc(var(--rh) * -0.02);
+    rotate: 2deg;
+  }
+}
+@keyframes ascent-float {
+  from {
+    translate: 0 0;
+    rotate: -3deg;
+  }
+  to {
+    translate: 0 calc(var(--rh) * -0.05);
+    rotate: 4deg;
+  }
+}
+@keyframes ascent-bob {
+  to {
+    transform: translateY(calc(var(--rh) * -0.03));
+  }
+}
+@keyframes ascent-flicker {
+  to {
+    transform: scaleY(1.12);
+  }
+}
+@keyframes ascent-twinkle {
+  to {
+    opacity: 0.25;
+  }
+}
+
+/* Light mode: Morning on the Ground, Day in the Atmosphere, Nebula in Orbit. */
+.ascent-nebula {
+  display: none;
+}
+:root:not(.dark) .ascent {
+  --ascent-cloud: var(--lift-frost);
+  --ascent-hill-far: var(--lift-moss-green);
+  --ascent-hill-mid: var(--lift-stormy-teal);
+  background: var(--lift-icy-aqua);
+}
+:root:not(.dark) .ascent-band--ground {
+  background: linear-gradient(
+    to bottom,
+    var(--lift-icy-aqua) 0%,
+    var(--lift-sky-wash) 45%,
+    var(--lift-linen-beige) 75%,
+    var(--lift-starlight-gold) 92%
+  );
+}
+:root:not(.dark) .ascent-band--atmosphere {
+  background: linear-gradient(
+    to bottom,
+    var(--lift-cobalt-sky) 0%,
+    var(--lift-iced-denim) 35%,
+    var(--lift-sky-blue) 70%,
+    var(--lift-icy-aqua) 100%
+  );
+}
+:root:not(.dark) .ascent-band--orbit {
+  background: linear-gradient(
+    to bottom,
+    var(--lift-deep-violet) 0%,
+    var(--lift-nebula-purple) 45%,
+    var(--lift-vivid-indigo) 80%,
+    var(--lift-cobalt-sky) 100%
+  );
+}
+:root:not(.dark) .ascent-nebula {
+  display: inline;
+  opacity: 0.45;
+  filter: blur(60px);
+}
+:root:not(.dark) .ascent-rocket-art {
+  filter: drop-shadow(0 0 8px var(--lift-frost));
+}
+:root:not(.dark) .ascent-high-star {
+  display: none;
+}
+
+/* The sign-in card: an organic blob, as in Louisa's reference, over the scene. */
+.login-blob {
+  position: relative;
+  border-radius: 58% 42% 52% 48% / 44% 52% 48% 56%;
+  transition:
+    background-color 1.2s ease,
+    color 1.2s ease,
+    border-radius 3.2s var(--lift-ease);
+}
+.login-blob[data-phase="atmosphere"] {
+  border-radius: 46% 54% 44% 56% / 52% 46% 54% 48%;
+}
+.login-blob[data-phase="orbit"] {
+  border-radius: 52% 48% 56% 44% / 48% 56% 44% 52%;
+}
+.login-blob :where(a, button) {
+  transition:
+    background-color 1.2s ease,
+    color 1.2s ease;
+}
+
+@media (max-width: 767px) {
+  .ascent {
+    --rh: 22vh;
+  }
+  .ascent-pad,
+  .ascent-crew {
+    right: 4vw;
+  }
+  .login-blob,
+  .login-blob[data-phase] {
+    border-radius: 3rem 6rem 3.5rem 5rem / 4rem 3rem 5rem 3.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ascent *,
+  .ascent,
+  .login-blob {
+    /* biome-ignore lint/complexity/noImportantStyles: reduced motion must beat every rule above */
+    animation: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: reduced motion must beat every rule above */
+    transition: none !important;
+  }
+}

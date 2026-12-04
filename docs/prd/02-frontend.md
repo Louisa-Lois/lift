@@ -170,7 +170,7 @@ Pages that update live are client components. There are no Next.js server action
 - [ ] **FE-09** Runtime logs tab with search
 - [ ] **FE-10** Redeploy, rollback, cancel and restart, with confirmations
 - [ ] **FE-11** Project settings and members; API tokens page; CLI approval page
-- [ ] **FE-12** Usage page (table)
+- [x] **FE-12** Usage page (table)
 
 ### By Nov 28 (AI and editor done)
 
@@ -180,7 +180,7 @@ Pages that update live are client components. There are no Next.js server action
 - [ ] **FE-16** AI diagnosis card on failed deployments
 - [ ] **FE-17** Evals page shell, for WS3 to fill
 - [ ] **FE-18** Polish: empty, loading and error states everywhere; keyboard shortcuts
-- [ ] **FE-19** (cut list) Metrics charts and the ⌘K menu
+- [ ] **FE-19** (cut list) Metrics charts and the ⌘K menu (the charts are done: the service panel's Metrics tab)
 
 ### Acceptance tests (Playwright, owned with WS5)
 

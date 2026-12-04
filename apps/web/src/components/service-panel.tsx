@@ -1,10 +1,19 @@
 "use client";
 
 import type { Service } from "@lift/shared";
-import { CodeIcon, ExternalLinkIcon } from "lucide-react";
+import {
+  BoxIcon,
+  CodeIcon,
+  ExternalLinkIcon,
+  GitBranchIcon,
+  GitCommitHorizontalIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { RestartServiceButton } from "@/components/deployment-actions";
+import { MetricsTab } from "@/components/metrics/metrics-tab";
+import { LiveDot } from "@/components/orbit/orbit-pieces";
+import { Space } from "@/components/orbit/space";
 import { ServiceDeployments } from "@/components/service-deployments";
 import { ServiceLogs } from "@/components/service-logs";
 import { ServiceSettingsTab } from "@/components/service-settings-tab";
@@ -19,14 +28,16 @@ import {
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { VariablesTab } from "@/components/variables-tab";
+import { timeAgo } from "@/lib/format";
 
-const TABS = ["deployments", "variables", "logs", "settings"] as const;
+const TABS = ["deployments", "variables", "logs", "metrics", "settings"] as const;
 type Tab = (typeof TABS)[number];
 
 /**
  * The service panel (docs/prd/02-frontend.md): a sheet over the project page that keeps the URL in
  * sync (`?service=&tab=`), so it can be shared. Deployments, Variables, Logs (what the running app
- * prints, FE-09) and Settings (autofix); FE-06 brings the canvas under it.
+ * prints, FE-09), Metrics (CPU, memory and network, BE-13) and Settings (autofix); FE-06 brings the
+ * canvas under it.
  */
 export function ServicePanel({ services, canEdit }: { services: Service[]; canEdit: boolean }) {
   const params = useSearchParams();
@@ -55,13 +66,21 @@ export function ServicePanel({ services, canEdit }: { services: Service[]; canEd
     >
       <SheetContent
         side="right"
-        className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-3xl"
+        className="service-sheet zone-orbit overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-3xl"
       >
         {service ? (
           <>
-            <SheetHeader className="gap-1.5 pr-12">
-              <div className="flex items-center gap-2">
-                <SheetTitle className="truncate">{service.name}</SheetTitle>
+            <SheetHeader className="service-sheet-header shrink-0 gap-2 pr-12">
+              <Space planet={false} />
+              <div className="flex flex-wrap items-center gap-3">
+                <span
+                  className="node-mark"
+                  data-status={service.latestDeployment?.status}
+                  aria-hidden="true"
+                >
+                  <BoxIcon className="size-5" />
+                </span>
+                <SheetTitle className="zone-display truncate text-3xl">{service.name}</SheetTitle>
                 {service.latestDeployment ? (
                   <StatusBadge status={service.latestDeployment.status} />
                 ) : null}
@@ -81,28 +100,49 @@ export function ServicePanel({ services, canEdit }: { services: Service[]; canEd
                     href={service.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex w-fit items-center gap-1 font-mono text-xs hover:text-foreground"
+                    className="live-link flex w-fit items-center gap-1.5 font-mono text-sm"
                   >
+                    <LiveDot label="" />
                     {new URL(service.url).host}
-                    <ExternalLinkIcon className="size-3" aria-hidden="true" />
+                    <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
                   </a>
                 ) : (
                   <span className="font-mono text-xs">{new URL(service.url).host}</span>
                 )}
               </SheetDescription>
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground text-xs">
+                <span className="flex min-w-0 items-center gap-1">
+                  <GitBranchIcon className="size-3 shrink-0" aria-hidden="true" />
+                  <span className="truncate">
+                    {service.repo.owner}/{service.repo.name} · {service.repo.branch}
+                  </span>
+                </span>
+                {service.latestDeployment ? (
+                  <span className="flex items-center gap-1">
+                    <GitCommitHorizontalIcon className="size-3 shrink-0" aria-hidden="true" />
+                    <span className="font-mono text-foreground">
+                      {service.latestDeployment.commitSha.slice(0, 7)}
+                    </span>
+                    · deployed {timeAgo(service.latestDeployment.createdAt)}
+                  </span>
+                ) : (
+                  <span>Not deployed yet</span>
+                )}
+              </p>
             </SheetHeader>
             <Tabs
               value={tab}
               onValueChange={(value) => go({ service: service.id, tab: value as Tab })}
               className="px-4 pb-6"
             >
-              <TabsList>
+              <TabsList className="orbit-tabs">
                 <TabsTrigger value="deployments">Deployments</TabsTrigger>
                 <TabsTrigger value="variables">Variables</TabsTrigger>
                 <TabsTrigger value="logs">Logs</TabsTrigger>
+                <TabsTrigger value="metrics">Metrics</TabsTrigger>
                 <TabsTrigger value="settings">Settings</TabsTrigger>
               </TabsList>
-              <TabsContent value="deployments" className="mt-3 rounded-lg border">
+              <TabsContent value="deployments" className="pebble mt-3 overflow-hidden">
                 <ServiceDeployments service={service} canEdit={canEdit} />
               </TabsContent>
               <TabsContent value="variables" className="mt-3">
@@ -114,6 +154,9 @@ export function ServicePanel({ services, canEdit }: { services: Service[]; canEd
               </TabsContent>
               <TabsContent value="logs" className="mt-3">
                 <ServiceLogs service={service} />
+              </TabsContent>
+              <TabsContent value="metrics" className="mt-3">
+                <MetricsTab service={service} />
               </TabsContent>
               <TabsContent value="settings" className="mt-3">
                 <ServiceSettingsTab service={service} canEdit={canEdit} />
