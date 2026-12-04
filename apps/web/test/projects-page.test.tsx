@@ -81,7 +81,7 @@ describe("the projects page", () => {
   it("invites a first deploy when there are no projects yet", async () => {
     vi.mocked(api.projects.list).mockResolvedValue(fixtures.page([]));
     renderPage();
-    expect(await screen.findByText("Create your first project")).toBeTruthy();
+    expect(await screen.findByText("Ready for your first launch?")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Deploy from GitHub" }).getAttribute("href")).toBe(
       "/new",
     );

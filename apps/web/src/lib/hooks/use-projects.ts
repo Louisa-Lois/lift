@@ -29,3 +29,27 @@ export function useCreateProject() {
     },
   });
 }
+
+/** Renames a project (owners and editors). */
+export function useRenameProject(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => api.projects.update(projectId, { name }),
+    onSuccess: (project) => {
+      queryClient.setQueryData(queryKeys.project(project.id), project);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects });
+    },
+  });
+}
+
+/** Deletes a project with everything in it (owners only). */
+export function useDeleteProject(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.projects.delete(projectId),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: queryKeys.project(projectId) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.projects });
+    },
+  });
+}

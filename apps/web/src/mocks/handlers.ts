@@ -357,6 +357,33 @@ export const handlers = [
       ? HttpResponse.json(project)
       : problem(404, "not_found", "Not found", "No project with that ID, or you aren't a member.");
   }),
+  http.patch(api("/projects/:projectId"), async ({ params, request }) => {
+    const project = projects.find((candidate) => candidate.id === params.projectId);
+    if (!project) {
+      return problem(
+        404,
+        "not_found",
+        "Not found",
+        "No project with that ID, or you aren't a member.",
+      );
+    }
+    const body = (await request.json()) as { name: string };
+    project.name = body.name.trim();
+    return HttpResponse.json(project);
+  }),
+  http.delete(api("/projects/:projectId"), ({ params }) => {
+    const index = projects.findIndex((candidate) => candidate.id === params.projectId);
+    if (index === -1) {
+      return problem(
+        404,
+        "not_found",
+        "Not found",
+        "No project with that ID, or you aren't a member.",
+      );
+    }
+    projects.splice(index, 1);
+    return new HttpResponse(null, { status: 204 });
+  }),
   http.post(api("/projects/:projectId/services"), async ({ params, request }) => {
     const project = projects.find((candidate) => candidate.id === params.projectId);
     if (!project) {

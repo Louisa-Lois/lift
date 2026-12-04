@@ -1,0 +1,321 @@
+/*
+ * The landing page: a lift-off told by scrolling (UI-02). The Ground is at the top; the 3D rocket
+ * hangs nose-down from its pad there and launches downward as you scroll, through the Atmosphere
+ * into Orbit. Every colour is a brand-kit variable; zone classes on each section give its cards and
+ * text that zone's theme and type.
+ */
+
+.landing {
+  --nav-h: 4rem;
+  --rocket-x: 79vw;
+  --pad-bottom: 34vh;
+  overflow-x: clip;
+}
+
+.landing-content {
+  position: relative;
+  margin-inline: auto;
+  max-width: 80rem;
+  padding-inline: max(16px, 4vw);
+}
+@media (min-width: 768px) {
+  /* Leave the right of the story to the rocket */
+  .landing-story .landing-content {
+    padding-right: calc(30vw + 2rem);
+  }
+}
+
+.landing-band {
+  position: relative;
+  overflow: hidden;
+}
+.landing-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* ── The 3D layer: fixed over the page, never catching clicks ───────────────── */
+.landing-3d {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+.landing-3d canvas {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+.landing-3d[data-shown] canvas {
+  opacity: 1;
+}
+.landing-crew {
+  --s: 30vh;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  will-change: transform;
+}
+.landing-crew img {
+  position: absolute;
+  max-width: none;
+  height: auto;
+  opacity: 0;
+  transition:
+    opacity 0.5s ease,
+    scale 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+  scale: 0.6;
+}
+/* Holding on at the tail, blown back up by the rush of air */
+.landing-crew-flying {
+  width: calc(var(--s) * 0.46);
+  left: calc(var(--s) * -0.62);
+  top: calc(var(--s) * -0.66);
+  animation: landing-wind 0.45s ease-in-out infinite alternate;
+}
+/* Floating beside it in Orbit */
+.landing-crew-stargazing {
+  width: calc(var(--s) * 0.4);
+  left: calc(var(--s) * -0.66);
+  top: calc(var(--s) * -0.18);
+  animation: landing-float 4s ease-in-out infinite alternate;
+}
+.landing-crew[data-pose="flying"] .landing-crew-flying,
+.landing-crew[data-pose="stargazing"] .landing-crew-stargazing {
+  opacity: 1;
+  scale: 1;
+}
+/* Without the 3D canvas the crew has nothing to ride */
+.landing-3d:not([data-shown]) .landing-crew {
+  display: none;
+}
+
+@keyframes landing-wind {
+  from {
+    translate: 0 0;
+    rotate: -3deg;
+  }
+  to {
+    translate: calc(var(--s) * -0.012) calc(var(--s) * -0.02);
+    rotate: 3deg;
+  }
+}
+@keyframes landing-float {
+  from {
+    translate: 0 0;
+    rotate: -4deg;
+  }
+  to {
+    translate: 0 calc(var(--s) * -0.05);
+    rotate: 5deg;
+  }
+}
+
+/* ── Ground: the hero, with the Ground overhead ─────────────────────────────── */
+.landing-hero {
+  position: relative;
+  min-height: calc(100vh - var(--nav-h));
+  overflow: hidden;
+  color: var(--lift-linen-beige);
+  background: linear-gradient(
+    to bottom,
+    var(--lift-sunlit-amber) 0%,
+    var(--lift-heat-marker) 12%,
+    var(--lift-rain-boots) 26%,
+    var(--lift-claret) 52%,
+    var(--lift-aubergine) 100%
+  );
+}
+.landing-ceiling {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--pad-bottom) - var(--nav-h) + 6vh);
+  transform: scaleY(-1);
+}
+.landing-pad {
+  position: absolute;
+  top: 0;
+  left: calc(var(--rocket-x) - 9vh);
+  width: 18vh;
+  height: calc(var(--pad-bottom) - var(--nav-h));
+}
+.landing-pad-gantry {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 1.6vh;
+  height: 100%;
+  border-radius: 0 0 4px 4px;
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--lift-shadow-grey) 0 10px,
+    var(--lift-architectural-cream) 10px 13px
+  );
+}
+.landing-pad-deck {
+  position: absolute;
+  bottom: 0;
+  left: 8%;
+  right: 0;
+  height: 1.4vh;
+  border-radius: 999px;
+  background: var(--lift-architectural-cream);
+  box-shadow: 0 -1.4vh 0 var(--lift-shadow-grey);
+}
+/* The 2D rocket stands in on the pad until the 3D one is up */
+.landing-hero-rocket {
+  position: absolute;
+  top: calc(var(--pad-bottom) - var(--nav-h));
+  left: calc(var(--rocket-x) - 7.25vh);
+  width: 14.5vh;
+  height: 36vh;
+  transform: rotate(180deg);
+}
+.landing-hero-rocket svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.landing-hero-rocket .ascent-flame {
+  transform: scaleY(0);
+}
+.landing:has(.landing-3d[data-shown]) .landing-hero-rocket {
+  visibility: hidden;
+}
+.landing-hero-copy {
+  padding-top: calc(var(--pad-bottom) - var(--nav-h) + 4vh);
+  padding-bottom: 12vh;
+}
+.landing-hero-pup {
+  width: 4.5rem;
+  margin-left: 0.25rem;
+  align-self: flex-end;
+}
+
+.landing-band--ground {
+  background: linear-gradient(to bottom, var(--lift-aubergine) 0, var(--background) 24rem);
+}
+
+/* ── Atmosphere: down through the clouds, darkening towards space ─────────── */
+.landing-band--atmosphere {
+  background: linear-gradient(
+    to bottom,
+    var(--background) 0%,
+    var(--lift-claret) 14%,
+    var(--lift-orchid-dream) 40%,
+    var(--lift-prussian-blue) 72%,
+    var(--lift-midnight-nebula) 100%
+  );
+}
+
+/* ── Orbit: Earth is behind, above you; space below ─────────────────────── */
+.landing-band--orbit {
+  background: linear-gradient(
+    to bottom,
+    var(--lift-midnight-nebula) 0%,
+    var(--lift-void-indigo) 30%,
+    var(--lift-deep-space) 100%
+  );
+}
+.landing-limb {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 15rem;
+}
+.landing-nebula {
+  display: none;
+}
+
+/* The closing call to action, the same in every theme. */
+.landing-cta {
+  color: var(--lift-cloud-white);
+  background: linear-gradient(120deg, var(--lift-deep-violet), var(--lift-nebula-purple));
+}
+
+/* ── Light mode: Morning, Day and Nebula ─────────────────────────────────── */
+:root:not(.dark) .landing {
+  --ascent-hill-far: var(--lift-moss-green);
+  --ascent-hill-mid: var(--lift-stormy-teal);
+  --ascent-cloud: var(--lift-frost);
+}
+:root:not(.dark) .landing-hero {
+  color: var(--lift-dark-green);
+  background: linear-gradient(
+    to bottom,
+    var(--lift-starlight-gold) 0%,
+    var(--lift-linen-beige) 22%,
+    var(--lift-sky-wash) 55%,
+    var(--lift-icy-aqua) 100%
+  );
+}
+:root:not(.dark) .landing-band--ground {
+  background: linear-gradient(to bottom, var(--lift-icy-aqua) 0, var(--background) 24rem);
+}
+:root:not(.dark) .landing-band--atmosphere {
+  background: linear-gradient(
+    to bottom,
+    var(--background) 0%,
+    var(--lift-icy-aqua) 18%,
+    var(--lift-sky-blue) 48%,
+    var(--lift-iced-denim) 76%,
+    var(--lift-cobalt-sky) 100%
+  );
+}
+:root:not(.dark) .landing-band--orbit {
+  background: linear-gradient(
+    to bottom,
+    var(--lift-cobalt-sky) 0%,
+    var(--lift-vivid-indigo) 25%,
+    var(--lift-nebula-purple) 60%,
+    var(--lift-deep-violet) 100%
+  );
+}
+:root:not(.dark) .landing-nebula {
+  display: inline;
+  opacity: 0.45;
+  filter: blur(60px);
+}
+
+/* ── Phones ─────────────────────────────────────────────────────────────── */
+.landing-phone-flyer {
+  position: absolute;
+  top: 2rem;
+  right: max(16px, 4vw);
+  width: 7rem;
+}
+.landing-phone-flyer--orbit {
+  top: 8rem;
+}
+@media (max-width: 767px) {
+  .landing {
+    --rocket-x: 80vw;
+    --pad-bottom: 30vh;
+  }
+  .landing-pad {
+    left: calc(var(--rocket-x) - 6vh);
+    width: 12vh;
+  }
+  .landing-hero-rocket {
+    left: calc(var(--rocket-x) - 4.8vh);
+    width: 9.7vh;
+    height: 24vh;
+  }
+  .landing-hero-copy {
+    padding-top: calc(var(--pad-bottom) - var(--nav-h) + 26vh);
+  }
+  .landing-limb {
+    height: 6rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-crew img {
+    animation: none;
+    transition: none;
+  }
+}

@@ -10,6 +10,12 @@ import {
   useRef,
   useState,
 } from "react";
+import {
+  LogoAndRocket,
+  MascotGallery,
+  StyleGuideHero,
+  ZoneVoices,
+} from "@/components/marketing/style-guide-brand";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -99,6 +105,10 @@ const ZONES: {
 
 /** Every palette in the brand kit, complete and in the kit's order. Shared colours appear in each. */
 const PALETTE: { title: string; colours: string[] }[] = [
+  {
+    title: "Neutral · every palette",
+    colours: ["cloud-white"],
+  },
   {
     title: "General · light",
     colours: [
@@ -408,6 +418,14 @@ const TYPE_SCALE: {
   },
 ];
 
+/** Each font variable's family, named in brackets beside its sample. */
+const FAMILY: Record<string, string> = {
+  "--font-display": "Space Grotesk",
+  "--font-sans": "Inter",
+  "--font-mono": "JetBrains Mono",
+  "--font-expressive": "Bricolage Grotesque",
+};
+
 const DEPLOYMENTS: {
   sha: string;
   message: string;
@@ -433,7 +451,6 @@ const zoneDisplayStyle: CSSProperties = {
   fontFamily: "var(--zone-display-font)",
   fontWeight: "var(--heading-weight)" as CSSProperties["fontWeight"],
   letterSpacing: "var(--heading-tracking)",
-  textTransform: "var(--label-case)" as CSSProperties["textTransform"],
 };
 
 const labelStyle: CSSProperties = {
@@ -644,7 +661,8 @@ function ZonePreview({ zone, mode }: { zone: (typeof ZONES)[number]; mode: Mode 
 }
 
 export function StyleGuide() {
-  const [mode, setMode] = useState<Mode>("dark");
+  // Light first, then dark (Louisa's rule for every design review).
+  const [mode, setMode] = useState<Mode>("light");
   const [zoneId, setZoneId] = useState<ZoneId>("general");
   const zone = ZONES.find((item) => item.id === zoneId) ?? ZONES[0];
   const preview = useRef<HTMLDivElement>(null);
@@ -688,8 +706,8 @@ export function StyleGuide() {
               value={mode}
               onChange={setMode}
               options={[
-                { value: "dark", label: "Dark" },
                 { value: "light", label: "Light" },
+                { value: "dark", label: "Dark" },
               ]}
             />
           </div>
@@ -697,16 +715,7 @@ export function StyleGuide() {
       </header>
 
       <main className="mx-auto flex max-w-6xl flex-col gap-12 px-4 py-10 sm:px-6">
-        <div className="max-w-2xl">
-          <h1 className="text-[32px] leading-tight" style={headingStyle}>
-            Lift's theme
-          </h1>
-          <p className="mt-2 text-base text-muted-foreground">
-            Ground → Atmosphere → Orbit, from the brand kit, read live from{" "}
-            <code className="font-mono text-foreground text-sm">src/styles/theme.css</code>. Pick a
-            zone and a mode at the top: everything from "Theme roles" down shows that zone.
-          </p>
-        </div>
+        <StyleGuideHero mode={mode} />
 
         <Section
           id="zones"
@@ -727,9 +736,17 @@ export function StyleGuide() {
         </Section>
 
         <Section
+          id="voices"
+          title="Zone voices"
+          intro="The same four fonts in every zone; each zone sets them in its own weight, spacing and case. The font is named in brackets under each sample."
+        >
+          <ZoneVoices />
+        </Section>
+
+        <Section
           id="palette"
           title="Brand palette"
-          intro="Every palette in the brand kit, complete, exactly as the kit groups them: 46 colours in all. These are the --lift-* variables; the themes are built only from them."
+          intro="Every palette in the brand kit, complete, exactly as the kit groups them: 47 colours in all, Cloud White included. These are the --lift-* variables; the themes are built only from them."
         >
           <div className="flex flex-col gap-8">
             {PALETTE.map((group) => (
@@ -748,6 +765,22 @@ export function StyleGuide() {
               </div>
             ))}
           </div>
+        </Section>
+
+        <Section
+          id="mascot"
+          title="The pup"
+          intro="Lift's mascot: a pup in a helmet too big for it. Every pose is cut out with no floor shadow, so it sits in any scene."
+        >
+          <MascotGallery />
+        </Section>
+
+        <Section
+          id="logo"
+          title="Logo and rocket"
+          intro="The wordmark for dark and light backgrounds, and the rocket from its I, in 3D."
+        >
+          <LogoAndRocket />
         </Section>
 
         <div
@@ -915,7 +948,11 @@ export function StyleGuide() {
                         ...row.extra,
                       }}
                     >
-                      {row.sample}
+                      {row.sample}{" "}
+                      <span className="whitespace-nowrap align-middle font-mono font-normal text-muted-foreground text-xs normal-case tracking-normal">
+                        ({FAMILY[row.font]} ·{" "}
+                        {row.weight.startsWith("var") ? "this zone's weight" : row.weight})
+                      </span>
                     </p>
                   </div>
                 ))}
