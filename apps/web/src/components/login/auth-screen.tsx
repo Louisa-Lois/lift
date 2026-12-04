@@ -160,7 +160,7 @@ function ProviderButton({ icon, children }: { icon: ReactNode; children: ReactNo
       size="lg"
       disabled
       aria-describedby="auth-soon"
-      className="h-11 w-full justify-center gap-2 rounded-full disabled:opacity-70 sm:w-auto sm:flex-1"
+      className="h-10 min-w-0 flex-1 justify-center gap-1.5 rounded-full px-2 disabled:opacity-70"
     >
       {icon}
       {children}
@@ -176,9 +176,9 @@ function EmailForm({ mode }: { mode: Mode }) {
     <form
       onSubmit={(event) => event.preventDefault()}
       aria-describedby="auth-soon"
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-3 text-left"
     >
-      <fieldset disabled className="flex flex-col gap-4 disabled:opacity-70">
+      <fieldset disabled className="flex flex-col gap-3 disabled:opacity-70">
         {mode === "signup" ? (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${id}-name`}>Name</Label>
@@ -221,7 +221,7 @@ function EmailForm({ mode }: { mode: Mode }) {
             </button>
           </div>
         </div>
-        <Button type="submit" size="lg" variant="secondary" className="h-11 gap-2 rounded-full">
+        <Button type="submit" size="lg" variant="secondary" className="h-10 gap-2 rounded-full">
           {COPY[mode].submit}
           <SoonBadge />
         </Button>
@@ -257,79 +257,76 @@ export function AuthScreen({ mode }: { mode: Mode }) {
 
       <div className="relative z-10 flex items-start px-4 pt-6 pb-4 md:min-h-dvh md:items-center md:px-[6vw] md:py-10">
         <div
-          className="login-blob flex w-full max-w-[40rem] flex-col gap-4 bg-card px-7 py-10 text-card-foreground shadow-2xl sm:px-12 md:px-16 md:py-12"
+          className="login-blob flex w-full max-w-[46rem] justify-center bg-card px-6 py-12 text-card-foreground shadow-2xl sm:px-16 md:px-24 md:py-20"
           data-phase={phase}
         >
-          <div className="flex flex-col gap-2">
-            <h1 className="self-start" aria-label="Lift">
-              {/* biome-ignore lint/performance/noImgElement: static SVGs from public/brand */}
-              <img
-                src="/brand/lift-wordmark-dark.svg"
-                alt=""
-                width={101}
-                height={40}
-                className="hidden h-9 w-auto dark:block"
-              />
-              {/* biome-ignore lint/performance/noImgElement: static SVGs from public/brand */}
-              <img
-                src="/brand/lift-wordmark-light.svg"
-                alt=""
-                width={101}
-                height={40}
-                className="block h-9 w-auto dark:hidden"
-              />
-            </h1>
-            <p className="font-mono text-muted-foreground text-xs">Ground to Orbit.</p>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <p
-              className="text-3xl leading-tight sm:text-4xl"
-              style={{ fontFamily: "var(--zone-display-font)" }}
-            >
-              <span className="font-normal">{copy.hello}</span>
-              <br />
-              <span className="font-bold">{copy.welcome}</span>
-            </p>
-            <p className="min-h-[3em] max-w-sm text-muted-foreground text-sm">
-              {STEPS[phase].line}
-            </p>
-          </div>
-
-          {error ? <LoginMessage error={error} login={params.get("login")} /> : null}
-
-          <div className="flex flex-col gap-3">
-            <Button asChild size="lg" className="h-12 rounded-full px-6 text-base">
-              <a href={api.urls.githubSignIn(next)}>
-                <GitHubMark />
-                {copy.github}
-              </a>
-            </Button>
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <ProviderButton icon={<GoogleMark />}>Google</ProviderButton>
-              <ProviderButton icon={<MicrosoftMark />}>Microsoft</ProviderButton>
+          <div className="flex w-full max-w-[22rem] flex-col gap-3.5 text-center">
+            <div className="flex flex-col items-center gap-1.5">
+              <h1 aria-label="Lift">
+                {/* biome-ignore lint/performance/noImgElement: static SVGs from public/brand */}
+                <img
+                  src="/brand/lift-wordmark-dark.svg"
+                  alt=""
+                  width={101}
+                  height={40}
+                  className="hidden h-9 w-auto dark:block"
+                />
+                {/* biome-ignore lint/performance/noImgElement: static SVGs from public/brand */}
+                <img
+                  src="/brand/lift-wordmark-light.svg"
+                  alt=""
+                  width={101}
+                  height={40}
+                  className="block h-9 w-auto dark:hidden"
+                />
+              </h1>
+              <p className="zone-label font-mono text-muted-foreground text-xs">Ground to Orbit.</p>
             </div>
+
+            <div className="flex flex-col gap-2">
+              <p className="zone-display text-3xl leading-tight sm:text-4xl">
+                <span className="font-normal">{copy.hello}</span>
+                <br />
+                <span className="zone-display-strong">{copy.welcome}</span>
+              </p>
+              <p className="min-h-[2.6em] text-muted-foreground text-sm">{STEPS[phase].line}</p>
+            </div>
+
+            {error ? <LoginMessage error={error} login={params.get("login")} /> : null}
+
+            <div className="flex flex-col gap-2.5">
+              <Button asChild size="lg" className="h-11 rounded-full px-6 text-base">
+                <a href={api.urls.githubSignIn(next)}>
+                  <GitHubMark />
+                  {copy.github}
+                </a>
+              </Button>
+              <div className="flex gap-2.5">
+                <ProviderButton icon={<GoogleMark />}>Google</ProviderButton>
+                <ProviderButton icon={<MicrosoftMark />}>Microsoft</ProviderButton>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 text-muted-foreground text-xs">
+              <span className="h-px flex-1 bg-border" />
+              or with email
+              <span className="h-px flex-1 bg-border" />
+            </div>
+
+            <EmailForm mode={mode} />
+
+            <p id="auth-soon" className="text-muted-foreground text-xs leading-relaxed">
+              Email, Google and Microsoft are coming soon. Lift deploys from your GitHub repos, so
+              GitHub is the way in for now.
+            </p>
+
+            <p className="text-sm">
+              <span className="text-muted-foreground">{copy.switchText}</span>{" "}
+              <Link href={switchHref} className="font-medium underline underline-offset-4">
+                {copy.switchLink}
+              </Link>
+            </p>
           </div>
-
-          <div className="flex items-center gap-3 text-muted-foreground text-xs">
-            <span className="h-px flex-1 bg-border" />
-            or with email
-            <span className="h-px flex-1 bg-border" />
-          </div>
-
-          <EmailForm mode={mode} />
-
-          <p id="auth-soon" className="text-muted-foreground text-xs leading-relaxed">
-            Email, Google and Microsoft are coming soon. Lift deploys from your GitHub repos, so
-            GitHub is the way in for now.
-          </p>
-
-          <p className="text-sm">
-            <span className="text-muted-foreground">{copy.switchText}</span>{" "}
-            <Link href={switchHref} className="font-medium underline underline-offset-4">
-              {copy.switchLink}
-            </Link>
-          </p>
         </div>
       </div>
       <nav

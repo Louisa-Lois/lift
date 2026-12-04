@@ -106,13 +106,8 @@ export function CliApproval() {
         <div aria-hidden="true" className="page-hero-stars" />
         <Pup pose="looking" className="relative w-28" />
         <div className="relative flex flex-col gap-2">
-          <p className="font-mono text-primary text-xs">lift login</p>
-          <h1
-            className="text-3xl leading-tight"
-            style={{ fontFamily: "var(--zone-display-font)", fontWeight: "var(--heading-weight)" }}
-          >
-            Sign in to the lift CLI?
-          </h1>
+          <p className="zone-label font-mono text-primary text-xs">lift login</p>
+          <h1 className="zone-display text-3xl">Sign in to the lift CLI?</h1>
           <p className="text-muted-foreground text-sm">
             Approve only if you just ran <code className="font-mono">lift login</code> and this code
             matches the one in your terminal.

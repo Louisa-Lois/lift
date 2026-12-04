@@ -201,9 +201,12 @@
   --source-agent: var(--lift-deep-azure);
   --db-postgres: var(--lift-deep-azure);
   --db-redis: var(--lift-claret);
-  --heading-weight: 700;
-  --heading-tracking: -0.01em;
+  /* General: the full voice. Bricolage Grotesque ExtraBold, tight. */
+  --heading-weight: 800;
+  --heading-tracking: -0.025em;
+  --heading-leading: 1.05;
   --label-case: none;
+  --label-tracking: 0.02em;
   /* Zone headlines: Bricolage where Expressive belongs (General, Atmosphere), Space Grotesk elsewhere. */
   --zone-display-font: var(--font-expressive);
 }
@@ -314,9 +317,12 @@
   --sidebar-accent-foreground: var(--lift-dark-green);
   --sidebar-border: var(--lift-dawn-lavender);
   --sidebar-ring: var(--lift-stormy-teal);
+  /* Ground: the quietest. Space Grotesk Medium, generous line-height, no Expressive. */
   --heading-weight: 500;
-  --heading-tracking: 0;
+  --heading-tracking: -0.005em;
+  --heading-leading: 1.3;
   --label-case: none;
+  --label-tracking: 0;
   /* Zone headlines: Bricolage where Expressive belongs (General, Atmosphere), Space Grotesk elsewhere. */
   --zone-display-font: var(--font-display);
 }
@@ -390,9 +396,12 @@
   --sidebar-accent-foreground: var(--lift-deep-space);
   --sidebar-border: var(--lift-sky-blue);
   --sidebar-ring: var(--lift-deep-azure);
-  --heading-weight: 600;
-  --heading-tracking: 0.01em;
+  /* Atmosphere: conversational. Bricolage Grotesque Medium, slightly loose. */
+  --heading-weight: 500;
+  --heading-tracking: 0.012em;
+  --heading-leading: 1.15;
   --label-case: none;
+  --label-tracking: 0.01em;
   /* Zone headlines: Bricolage where Expressive belongs (General, Atmosphere), Space Grotesk elsewhere. */
   --zone-display-font: var(--font-expressive);
 }
@@ -479,9 +488,12 @@
   --log-runtime: var(--lift-abyssal-teal);
   --source-you: var(--lift-deep-violet);
   --source-database: var(--lift-abyssal-teal);
+  /* Orbit: precise. Space Grotesk Bold, tight, labels in capitals. No Expressive. */
   --heading-weight: 700;
-  --heading-tracking: 0.06em;
+  --heading-tracking: -0.035em;
+  --heading-leading: 1.05;
   --label-case: uppercase;
+  --label-tracking: 0.1em;
   /* Zone headlines: Bricolage where Expressive belongs (General, Atmosphere), Space Grotesk elsewhere. */
   --zone-display-font: var(--font-display);
 }
@@ -555,4 +567,22 @@
     0 20px 25px -5px color-mix(in oklab, var(--lift-deep-space) 10%, transparent),
     0 8px 10px -6px color-mix(in oklab, var(--lift-deep-space) 10%, transparent);
   --shadow-2xl: 0 25px 50px -12px color-mix(in oklab, var(--lift-deep-space) 25%, transparent);
+}
+
+/* A zone's headline voice and its small labels: use these so each zone's type personality shows. */
+.zone-display {
+  font-family: var(--zone-display-font);
+  font-weight: var(--heading-weight);
+  letter-spacing: var(--heading-tracking);
+  line-height: var(--heading-leading);
+}
+.zone-display-strong {
+  font-weight: var(--heading-weight);
+}
+.zone-display .font-normal {
+  font-weight: 400;
+}
+.zone-label {
+  text-transform: var(--label-case);
+  letter-spacing: var(--label-tracking);
 }

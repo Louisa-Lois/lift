@@ -1,5 +1,7 @@
-import { type CSSProperties, useId } from "react";
-import { FlyingPup } from "@/components/mascot/flying-pup";
+import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
+import { RocketCanvas, useThreeReady } from "@/components/three/lazy-rocket";
+import type { RocketPlacement } from "@/components/three/rocket-canvas";
+import type { RocketMotion } from "@/components/three/rocket-model";
 
 /**
  * The picture behind the sign-in page: one tall strip of three skies (Ground at the bottom,
@@ -313,12 +315,47 @@ export function Rocket() {
   );
 }
 
+/** The 3D rocket for the sign-in scene: on the pad on the Ground, burning in flight. */
+function Rocket3D({ phase, onReady }: { phase: Phase; onReady: () => void }) {
+  const ready = useThreeReady();
+  const reduced = useReducedMotion();
+  const motion = useRef<RocketMotion>({ flame: 0, shake: 0, spin: 0 });
+  // The canvas is bigger than the rocket's box, to leave room for the flame: see .ascent-rocket-3d.
+  const placement = useRef<RocketPlacement>({ x: 0.5, y: 0.346, size: 0.385, roll: 0, opacity: 1 });
+  motion.current.flame = phase === "ground" ? 0 : phase === "orbit" ? 0.75 : 1;
+  motion.current.shake = phase === "atmosphere" ? 1 : 0;
+  motion.current.spin = phase === "orbit" ? 0.35 : phase === "atmosphere" ? 0.15 : 0.08;
+  if (!ready) return null;
+  return (
+    <div className="ascent-rocket-3d">
+      <RocketCanvas motion={motion} placement={placement} still={reduced} onReady={onReady} />
+    </div>
+  );
+}
+
+function useReducedMotion() {
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    setReduced(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }, []);
+  return reduced;
+}
+
+const POSES: { phase: Phase; src: string }[] = [
+  { phase: "ground", src: "/brand/mascot/pup-standing.webp" },
+  { phase: "atmosphere", src: "/brand/mascot/pup-flying.webp" },
+  { phase: "orbit", src: "/brand/mascot/pup-stargazing.webp" },
+];
+
 export function AscentScene({ phase, resetting }: { phase: Phase; resetting: boolean }) {
+  const [three, setThree] = useState(false);
   return (
     <div
       className="ascent"
       data-phase={phase}
       data-resetting={resetting || undefined}
+      data-3d={three || undefined}
       aria-hidden="true"
     >
       <div className="ascent-strip">
@@ -330,20 +367,20 @@ export function AscentScene({ phase, resetting }: { phase: Phase; resetting: boo
         <div className="ascent-rocket">
           <div className="ascent-exhaust" />
           <Rocket />
-          {/* Aboard: hanging on in the wind, then floating in Orbit */}
-          <div className="ascent-rider" data-on={phase !== "ground" || undefined}>
-            <FlyingPup mode={phase === "orbit" ? "float" : "wind"} />
-          </div>
+          <Rocket3D phase={phase} onReady={() => setThree(true)} />
         </div>
-        {/* biome-ignore lint/performance/noImgElement: small static WebP from public/, decoration only */}
-        <img
-          src="/brand/mascot/pup-standing.webp"
-          alt=""
-          width={240}
-          height={240}
-          className="ascent-pup ascent-pup--ground"
-          data-on={phase === "ground" || undefined}
-        />
+        {POSES.map((pose) => (
+          // biome-ignore lint/performance/noImgElement: small static WebP from public/, decoration only
+          <img
+            key={pose.phase}
+            src={pose.src}
+            alt=""
+            width={240}
+            height={240}
+            className={`ascent-pup ascent-pup--${pose.phase}`}
+            data-on={pose.phase === phase || undefined}
+          />
+        ))}
       </div>
     </div>
   );
