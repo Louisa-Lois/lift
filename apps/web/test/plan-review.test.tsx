@@ -148,6 +148,16 @@ describe("the plan review", () => {
     expect(screen.queryByLabelText("New project")).toBeNull();
   });
 
+  it("names the project's own Postgres on the database card", async () => {
+    search = new URLSearchParams({ project: fixtures.project.id });
+    renderReview();
+    const card = (await screen.findByRole("checkbox", { name: /Postgres main-db/ })).closest(
+      "label",
+    );
+    expect(card?.textContent).toContain("Already in the project.");
+    expect(screen.queryByText("notes-db")).toBeNull();
+  });
+
   it("puts an API field error on its input", async () => {
     vi.mocked(api.plans.apply).mockRejectedValue(
       new (await import("@lift/shared")).LiftApiError({

@@ -438,35 +438,43 @@ function PlanForm({ plan }: { plan: OnboardingPlan }) {
               </p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              {plan.databases.map((database, index) => (
-                <label
-                  key={database.name}
-                  className="db-toggle"
-                  data-on={databasesOn[index] || undefined}
-                >
-                  <span className="db-toggle-mark" data-type={database.type} aria-hidden="true">
-                    <DatabaseIcon className="size-5" />
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="font-medium">
-                      {DB_NAMES[database.type]} <span className="font-mono">{database.name}</span>
+              {plan.databases.map((database, index) => {
+                // The project's own Postgres is the one the service gets, so the card names it.
+                const existing = database.type === "postgres" ? existingPostgres : undefined;
+                return (
+                  <label
+                    key={database.name}
+                    className="db-toggle"
+                    data-on={databasesOn[index] || undefined}
+                  >
+                    <span className="db-toggle-mark" data-type={database.type} aria-hidden="true">
+                      <DatabaseIcon className="size-5" />
                     </span>
-                    <span className="text-muted-foreground text-xs">{database.rationale}</span>
-                  </span>
-                  <input
-                    type="checkbox"
-                    className="toggle"
-                    checked={databasesOn[index] ?? false}
-                    onChange={(event) =>
-                      setDatabasesOn((current) =>
-                        current.map((on, position) =>
-                          position === index ? event.target.checked : on,
-                        ),
-                      )
-                    }
-                  />
-                </label>
-              ))}
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="font-medium">
+                        {DB_NAMES[database.type]}{" "}
+                        <span className="font-mono">{existing?.name ?? database.name}</span>
+                      </span>
+                      <span className="text-muted-foreground text-xs">
+                        {existing ? "Already in the project. " : ""}
+                        {database.rationale}
+                      </span>
+                    </span>
+                    <input
+                      type="checkbox"
+                      className="toggle"
+                      checked={databasesOn[index] ?? false}
+                      onChange={(event) =>
+                        setDatabasesOn((current) =>
+                          current.map((on, position) =>
+                            position === index ? event.target.checked : on,
+                          ),
+                        )
+                      }
+                    />
+                  </label>
+                );
+              })}
             </div>
             {errors.databases ? (
               <p className="text-destructive text-xs">{errors.databases}</p>
