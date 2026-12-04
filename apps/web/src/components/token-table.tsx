@@ -4,6 +4,7 @@ import type { ApiToken, TokenScope } from "@lift/shared";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
+import "@/components/brand/brand.css";
 import { SCOPE_CHOICES } from "@/components/new-token-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -67,7 +68,7 @@ export function TokenTable() {
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border bg-card">
+    <div className="shape-pebble overflow-hidden border bg-card">
       <Table>
         <TableHeader>
           <TableRow>

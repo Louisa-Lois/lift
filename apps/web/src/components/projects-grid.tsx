@@ -180,10 +180,26 @@ export function ProjectsGrid() {
               }
             />
           ) : view === "grid" ? (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {shown.map((project) => (
                 <ProjectCard key={project.id} project={project} now={now} />
               ))}
+              {newProject(
+                <button
+                  type="button"
+                  className="shape-pebble group flex min-h-48 flex-col items-center justify-center gap-3 border-2 border-dashed bg-card/30 p-6 text-muted-foreground transition-colors hover:border-primary/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  {/* biome-ignore lint/performance/noImgElement: a static SVG from public/brand */}
+                  <img
+                    src="/brand/lift-mark.svg"
+                    alt=""
+                    width={86}
+                    height={212}
+                    className="h-14 w-auto transition-transform duration-500 motion-safe:group-hover:-translate-y-1.5"
+                  />
+                  <span className="font-heading font-semibold">Launch another project</span>
+                </button>,
+              )}
             </div>
           ) : (
             <ProjectList projects={shown} now={now} />

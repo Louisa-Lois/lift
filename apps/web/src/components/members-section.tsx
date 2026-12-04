@@ -45,7 +45,7 @@ export function MembersSection({ projectId, isOwner }: { projectId: string; isOw
   return (
     <section aria-labelledby="members-heading" className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
-        <h2 id="members-heading" className="font-heading font-semibold text-lg">
+        <h2 id="members-heading" className="font-heading font-semibold text-xl">
           Members
         </h2>
         <p className="text-muted-foreground text-sm">
@@ -60,7 +60,7 @@ export function MembersSection({ projectId, isOwner }: { projectId: string; isOw
       ) : members.isError ? (
         <p className="text-destructive text-sm">Lift couldn't load the members.</p>
       ) : (
-        <ul className="flex flex-col divide-y rounded-xl border">
+        <ul className="flex flex-col divide-y overflow-hidden rounded-[1.25rem] border">
           {members.data.data.map((member) => (
             <MemberRow
               key={member.userId}
@@ -109,7 +109,7 @@ function InviteForm({ projectId }: { projectId: string }) {
   return (
     <form
       onSubmit={submit}
-      className="flex flex-wrap items-end gap-3 rounded-xl border bg-background/40 p-4"
+      className="flex flex-wrap items-end gap-3 rounded-[1.25rem] border bg-background/40 p-4"
     >
       <div className="min-w-48 flex-1">
         <FormField id="member-login" label="GitHub login" error={error}>

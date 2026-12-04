@@ -101,53 +101,53 @@ export function CliApproval() {
     : null;
 
   return (
-    <Column>
-      <div className="page-hero relative flex flex-col items-center gap-5 overflow-hidden rounded-3xl border px-5 pt-8 pb-7 text-center sm:px-8">
+    <div className="mx-auto flex w-full max-w-[44rem] flex-col items-center py-2 md:py-6">
+      <div className="page-hero shape-blob-round relative w-full overflow-hidden border px-6 py-12 sm:px-16 md:px-24 md:py-16">
         <div aria-hidden="true" className="page-hero-stars" />
-        <Pup pose="looking" className="relative w-28" />
-        <div className="relative flex flex-col gap-2">
-          <p className="zone-label font-mono text-primary text-xs">lift login</p>
-          <h1 className="zone-display text-3xl">Sign in to the lift CLI?</h1>
-          <p className="text-muted-foreground text-sm">
-            Approve only if you just ran <code className="font-mono">lift login</code> and this code
-            matches the one in your terminal.
+        <div className="relative mx-auto flex max-w-[24rem] flex-col items-center gap-5 text-center">
+          <Pup pose="looking" className="w-28" />
+          <div className="flex flex-col gap-2">
+            <p className="zone-label font-mono text-primary text-xs">lift login</p>
+            <h1 className="zone-display text-3xl sm:text-4xl">Sign in to the lift CLI?</h1>
+            <p className="text-muted-foreground text-sm">
+              Approve only if you just ran <code className="font-mono">lift login</code> and this
+              code matches the one in your terminal.
+            </p>
+          </div>
+          <CodeTiles code={code} />
+          {failure ? (
+            <p role="alert" className="w-full rounded-2xl border bg-card p-4 text-sm">
+              {failure}
+            </p>
+          ) : null}
+          <div className="flex w-full flex-col gap-3 sm:flex-row">
+            <Button
+              size="lg"
+              className="h-11 w-full rounded-full sm:w-auto sm:flex-1"
+              disabled={decision.isPending}
+              onClick={() => decision.mutate({ code, approve: true })}
+            >
+              Approve
+            </Button>
+            <Button
+              variant="outline"
+              size="lg"
+              className="h-11 w-full rounded-full sm:w-auto sm:flex-1"
+              disabled={decision.isPending}
+              onClick={() => decision.mutate({ code, approve: false })}
+            >
+              Deny
+            </Button>
+          </div>
+          <p className="text-muted-foreground text-xs">
+            The CLI gets a token with full access to your account. You can revoke it in{" "}
+            <Link href="/account/tokens" className="text-foreground underline underline-offset-4">
+              API tokens
+            </Link>
+            .
           </p>
         </div>
-        <div className="relative">
-          <CodeTiles code={code} />
-        </div>
       </div>
-      <p className="text-muted-foreground text-sm">
-        The CLI gets a token with full access to your account. You can revoke it in{" "}
-        <Link href="/account/tokens" className="text-foreground underline underline-offset-4">
-          API tokens
-        </Link>
-        .
-      </p>
-      {failure ? (
-        <p role="alert" className="rounded-lg border bg-card p-4 text-sm">
-          {failure}
-        </p>
-      ) : null}
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <Button
-          size="lg"
-          className="h-11 flex-1 rounded-full"
-          disabled={decision.isPending}
-          onClick={() => decision.mutate({ code, approve: true })}
-        >
-          Approve
-        </Button>
-        <Button
-          variant="outline"
-          size="lg"
-          className="h-11 flex-1 rounded-full"
-          disabled={decision.isPending}
-          onClick={() => decision.mutate({ code, approve: false })}
-        >
-          Deny
-        </Button>
-      </div>
-    </Column>
+    </div>
   );
 }

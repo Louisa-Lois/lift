@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PageHero } from "@/components/brand/page-hero";
+import "@/components/brand/brand.css";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
 import { FormField, fieldAria } from "@/components/form-field";
@@ -35,12 +36,12 @@ function Panel({
     <section
       aria-labelledby={id}
       className={cn(
-        "flex flex-col gap-4 rounded-2xl border bg-card p-5 text-card-foreground sm:p-6",
+        "shape-pebble flex flex-col gap-4 border bg-card p-6 text-card-foreground sm:p-7",
         danger && "border-destructive/50",
       )}
     >
       <div className="flex flex-col gap-1">
-        <h2 id={id} className="font-heading font-semibold text-lg">
+        <h2 id={id} className="font-heading font-semibold text-xl">
           {title}
         </h2>
         {description ? <p className="text-muted-foreground text-sm">{description}</p> : null}
@@ -151,7 +152,7 @@ export function ProjectSettings({ projectId }: { projectId: string }) {
         )}
       </Panel>
 
-      <div className="rounded-2xl border bg-card p-5 text-card-foreground sm:p-6">
+      <div className="shape-pebble border bg-card p-6 text-card-foreground sm:p-7">
         <MembersSection projectId={projectId} isOwner={isOwner} />
       </div>
 

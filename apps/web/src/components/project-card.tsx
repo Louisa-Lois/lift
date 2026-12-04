@@ -1,6 +1,8 @@
 import type { ProjectListItem } from "@lift/shared";
 import { BoxIcon, DatabaseIcon, GitCommitHorizontalIcon } from "lucide-react";
 import Link from "next/link";
+import type { CSSProperties } from "react";
+import "@/components/brand/brand.css";
 import { STATUS_STYLES, StatusDot } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { plural, timeAgo } from "@/lib/format";
@@ -12,17 +14,41 @@ const DATABASE_LABELS = { postgres: "Postgres", redis: "Redis" } as const;
 /** Services listed on a card before "and N more". */
 const SHOWN = 4;
 
-/** A project's initials on a tinted square: its mark on cards and in the list. */
+/** Planet colours from the kit: a project always gets the same one, picked from its name. */
+const PLANETS: [string, string, string][] = [
+  ["nebula-purple", "deep-violet", "moonlit-lilac"],
+  ["tangerine-tide", "coral-kiss", "sunlit-amber"],
+  ["electric-cyan", "deep-azure", "sky-blue"],
+  ["pistachio", "stormy-teal", "frosted-mint"],
+  ["coral-kiss", "orchid-dream", "dawn-lavender"],
+  ["sunlit-amber", "heat-marker", "starlight-gold"],
+];
+
+function planetFor(name: string) {
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0;
+  return PLANETS[hash % PLANETS.length] ?? PLANETS[0];
+}
+
+/** A project's mark on cards and in the list: a small ringed planet with its initials. */
 export function ProjectMark({ name, className }: { name: string; className?: string }) {
+  const [a, b, ring] = planetFor(name) as [string, string, string];
   return (
     <span
       aria-hidden="true"
       className={cn(
-        "flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/15 font-heading font-semibold text-primary text-sm",
+        "planet-mark flex size-10 shrink-0 items-center justify-center font-heading font-semibold text-(--lift-cloud-white) text-xs",
         className,
       )}
+      style={
+        {
+          "--planet-a": `var(--lift-${a})`,
+          "--planet-b": `var(--lift-${b})`,
+          "--planet-ring": `var(--lift-${ring})`,
+        } as CSSProperties
+      }
     >
-      {initials(name)}
+      <span className="relative z-10 drop-shadow-sm">{initials(name)}</span>
     </span>
   );
 }
@@ -52,13 +78,13 @@ export function ProjectCard({ project, now }: { project: ProjectListItem; now?: 
   return (
     <Link
       href={`/p/${project.id}`}
-      className="group rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="group shape-pebble outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
-      <article className="flex h-full flex-col rounded-xl border bg-card text-card-foreground shadow-sm transition-all duration-200 group-hover:border-primary/50 group-hover:shadow-md motion-safe:group-hover:-translate-y-0.5">
-        <header className="flex items-start gap-3 p-4 pb-3">
+      <article className="shape-pebble flex h-full flex-col overflow-hidden border bg-card text-card-foreground shadow-sm transition-all duration-300 group-hover:border-primary/60 group-hover:shadow-xl motion-safe:group-hover:-translate-y-1">
+        <header className="flex items-start gap-3 p-5 pb-3">
           <ProjectMark name={project.name} />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <h2 className="truncate font-medium">{project.name}</h2>
+            <h2 className="truncate font-heading font-semibold text-lg">{project.name}</h2>
             <p className="text-muted-foreground text-xs">
               {plural(project.services.length, "service")} ·{" "}
               {plural(project.databases.length, "database")}
@@ -72,7 +98,7 @@ export function ProjectCard({ project, now }: { project: ProjectListItem; now?: 
         </header>
         <ul
           aria-label="Services and databases"
-          className="flex flex-1 flex-col gap-1.5 px-4 pb-4 text-sm"
+          className="flex flex-1 flex-col gap-1.5 px-5 pb-4 text-sm"
         >
           {project.services.length === 0 ? (
             <li className="text-muted-foreground text-xs">No services yet</li>
@@ -103,7 +129,7 @@ export function ProjectCard({ project, now }: { project: ProjectListItem; now?: 
             </li>
           ))}
         </ul>
-        <footer className="flex items-center gap-2 border-t px-4 py-3 text-muted-foreground text-xs">
+        <footer className="flex items-center gap-2 border-t bg-muted/40 px-5 py-3 text-muted-foreground text-xs">
           <LatestDeploy project={project} now={now} />
         </footer>
       </article>
