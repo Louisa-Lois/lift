@@ -34,12 +34,15 @@ export function CommitDialog({
   changes,
   open,
   onOpenChange,
+  onCommitted,
 }: {
   projectId: string;
   serviceId: string;
   changes: EditorChange[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The commit went through: the editor shows its lift-off. */
+  onCommitted?: (deploymentId: string) => void;
 }) {
   const router = useRouter();
   const commit = useCommitChanges(serviceId);
@@ -74,6 +77,7 @@ export function CommitDialog({
         },
       });
       onOpenChange(false);
+      onCommitted?.(result.deploymentId);
     } catch (error) {
       if (isLiftApiError(error) && error.status === 409 && error.fields) {
         setConflicts(error.fields);
