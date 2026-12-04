@@ -1,4 +1,5 @@
 import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
+import { Pup, type PupPose } from "@/components/brand/pup";
 import { RocketCanvas, useThreeReady } from "@/components/three/lazy-rocket";
 import type { RocketPlacement } from "@/components/three/rocket-canvas";
 import type { RocketMotion } from "@/components/three/rocket-model";
@@ -342,10 +343,10 @@ function useReducedMotion() {
   return reduced;
 }
 
-const POSES: { phase: Phase; src: string }[] = [
-  { phase: "ground", src: "/brand/mascot/pup-standing.webp" },
-  { phase: "atmosphere", src: "/brand/mascot/pup-flying.webp" },
-  { phase: "orbit", src: "/brand/mascot/pup-stargazing.webp" },
+const POSES: { phase: Phase; pose: PupPose }[] = [
+  { phase: "ground", pose: "standing" },
+  { phase: "atmosphere", pose: "flying" },
+  { phase: "orbit", pose: "stargazing" },
 ];
 
 export function AscentScene({ phase, resetting }: { phase: Phase; resetting: boolean }) {
@@ -370,15 +371,11 @@ export function AscentScene({ phase, resetting }: { phase: Phase; resetting: boo
           <Rocket3D phase={phase} onReady={() => setThree(true)} />
         </div>
         {POSES.map((pose) => (
-          // biome-ignore lint/performance/noImgElement: small static WebP from public/, decoration only
-          <img
+          <Pup
             key={pose.phase}
-            src={pose.src}
-            alt=""
-            width={240}
-            height={240}
+            pose={pose.pose}
             className={`ascent-pup ascent-pup--${pose.phase}`}
-            data-on={pose.phase === phase || undefined}
+            on={pose.phase === phase}
           />
         ))}
       </div>

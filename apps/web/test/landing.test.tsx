@@ -2,6 +2,23 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Landing } from "@/components/marketing/landing/landing";
 
+// jsdom has no matchMedia, which GSAP's ScrollTrigger reads when it loads.
+vi.hoisted(() => {
+  if (typeof window.matchMedia !== "function") {
+    window.matchMedia = (query: string) =>
+      ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        dispatchEvent: () => false,
+      }) as MediaQueryList;
+  }
+});
+
 // The landing page (UI-02): no API calls, every button leads to sign-in or sign-up, and every
 // image has alt text.
 
@@ -35,7 +52,9 @@ describe("the landing page", () => {
 
   it("gives every image alt text", () => {
     render(<Landing />);
+    // Decorative copies inside aria-hidden layers (the 3D rocket's crew) are skipped by screen readers.
     for (const img of document.querySelectorAll("img")) {
+      if (img.closest('[aria-hidden="true"]')) continue;
       expect(img.getAttribute("alt")).toBeTruthy();
     }
   });

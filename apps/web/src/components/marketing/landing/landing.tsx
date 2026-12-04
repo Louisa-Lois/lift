@@ -20,11 +20,12 @@ import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
 import { type Phase, Rocket } from "@/components/login/ascent-scene";
 import "@/components/login/login.css";
-import { FlyingPup } from "@/components/mascot/flying-pup";
+import { Pup } from "@/components/brand/pup";
 import { SOURCE_URL } from "@/lib/links";
 import { cn } from "@/lib/utils";
 import { AtmosphereClouds, EarthLimb, GroundHills, OrbitSky } from "./landing-art";
 import "./landing.css";
+import { type CrewPose, LandingRocket } from "./landing-rocket";
 import { DiagnosisMock, EditorMock, LogsMock } from "./product-mocks";
 
 type Zone = Phase | "general";
@@ -105,7 +106,7 @@ function Nav({ zone }: { zone: Zone }) {
               href={`#${z.id}`}
               aria-current={zone === z.id ? "location" : undefined}
               className={cn(
-                "rounded-full px-4 py-1.5 font-medium text-sm transition-colors",
+                "rounded-full px-4 py-2 font-medium text-sm transition-colors",
                 zone === z.id
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground",
@@ -115,14 +116,14 @@ function Nav({ zone }: { zone: Zone }) {
             </a>
           ))}
         </nav>
-        <div className="hidden gap-5 text-muted-foreground text-sm lg:flex">
-          <a href="#how" className="hover:text-foreground">
+        <div className="hidden gap-2 text-muted-foreground text-sm lg:flex">
+          <a href="#how" className="rounded-full px-2.5 py-2 hover:text-foreground">
             How it works
           </a>
-          <a href="#works-with" className="hover:text-foreground">
+          <a href="#works-with" className="rounded-full px-2.5 py-2 hover:text-foreground">
             Works with
           </a>
-          <a href="#security" className="hover:text-foreground">
+          <a href="#security" className="rounded-full px-2.5 py-2 hover:text-foreground">
             Security
           </a>
         </div>
@@ -173,13 +174,8 @@ function ZoneHeading({
 }) {
   return (
     <div className="flex max-w-xl flex-col gap-3">
-      <p className="font-mono text-primary text-xs">{kicker}</p>
-      <h2
-        className="text-4xl leading-tight md:text-5xl"
-        style={{ fontFamily: "var(--zone-display-font)", fontWeight: "var(--heading-weight)" }}
-      >
-        {title}
-      </h2>
+      <p className="zone-label font-mono text-primary text-xs">{kicker}</p>
+      <h2 className="zone-display text-4xl md:text-5xl">{title}</h2>
       <p className="text-lg text-muted-foreground leading-relaxed">{children}</p>
     </div>
   );
@@ -197,32 +193,16 @@ function useLaunched() {
   return launched;
 }
 
-/** The rocket rides down the right of the story while the world scrolls past it. */
-function RocketRail({ zone, launched }: { zone: Zone; launched: boolean }) {
-  const flying = launched && zone !== "general";
-  return (
-    <div aria-hidden="true" className="landing-rail">
-      <div
-        className="landing-stage ascent"
-        data-phase={flying ? (zone === "orbit" ? "orbit" : "atmosphere") : "ground"}
-      >
-        <div className="ascent-crew">
-          <div className="ascent-rocket">
-            <div className="ascent-exhaust" />
-            <Rocket />
-            <div className="ascent-rider" data-on={flying || undefined}>
-              <FlyingPup mode={zone === "orbit" ? "float" : "wind"} />
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function Landing() {
   const zone = useZoneInView();
   const launched = useLaunched();
+  const pose: CrewPose = !launched
+    ? "none"
+    : zone === "orbit"
+      ? "stargazing"
+      : zone === "general"
+        ? "none"
+        : "flying";
 
   return (
     <div
@@ -230,11 +210,10 @@ export function Landing() {
       data-launched={launched || undefined}
     >
       <Nav zone={zone} />
+      <LandingRocket pose={pose} />
 
       <main>
         <div className="landing-story relative">
-          <RocketRail zone={zone} launched={launched} />
-
           {/* ── Ground: the hero and the editor ─────────────────────────────── */}
           <section
             id="ground"
@@ -242,23 +221,18 @@ export function Landing() {
             className="zone-ground landing-band landing-band--ground"
           >
             <div className="landing-hero">
-              <GroundHills />
+              {/* The Ground is up here: the rocket hangs nose-down from its pad and launches downward. */}
+              <div className="landing-ceiling">
+                <GroundHills />
+              </div>
               <div className="landing-pad" aria-hidden="true">
-                <span className="ascent-pad-top" />
-                <span className="ascent-pad-tower" />
+                <span className="landing-pad-gantry" />
+                <span className="landing-pad-deck" />
               </div>
               <div className="landing-hero-rocket" aria-hidden="true">
                 <Rocket />
               </div>
-              {/* biome-ignore lint/performance/noImgElement: small static WebP from public/brand */}
-              <img
-                src="/brand/mascot/pup-standing.webp"
-                alt="Lift's mascot, a pup in an astronaut helmet, waiting by the rocket"
-                width={240}
-                height={248}
-                className="landing-hero-pup"
-              />
-              <div className="landing-content relative z-10 flex flex-col gap-6 pt-16 md:pt-28">
+              <div className="landing-content landing-hero-copy relative z-10 flex flex-col gap-6">
                 <p className="font-mono text-sm">Paste a repo. Lift does the rest.</p>
                 <h1
                   className="max-w-2xl text-5xl leading-[1.02] sm:text-6xl md:text-7xl"
@@ -271,7 +245,7 @@ export function Landing() {
                   own HTTPS address, with live logs, a database in one click, and a team that can
                   edit it together.
                 </p>
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   <Link
                     href="/login"
                     className="rounded-full bg-primary px-6 py-3 font-medium text-primary-foreground transition-colors hover:bg-primary/85"
@@ -284,6 +258,11 @@ export function Landing() {
                   >
                     How it works
                   </a>
+                  <Pup
+                    pose="standing"
+                    alt="Lift's mascot, a pup in an astronaut helmet, ready for lift-off"
+                    className="landing-hero-pup"
+                  />
                 </div>
               </div>
             </div>
@@ -319,9 +298,11 @@ export function Landing() {
           >
             <AtmosphereClouds />
             <div className="landing-content relative flex flex-col gap-10 py-28">
-              <div aria-hidden="true" className="landing-phone-flyer md:hidden">
-                <FlyingPup mode="wind" />
-              </div>
+              <Pup
+                pose="flying"
+                alt="The pup flying alongside, blown along by the wind"
+                className="landing-phone-flyer md:hidden"
+              />
               <ZoneHeading kicker="In the Atmosphere · the AI" title="An AI that flies with you.">
                 It reads your repo and plans the deployment, fixes builds that fail, and answers
                 questions in plain words. It always asks before it changes anything.
@@ -353,12 +334,11 @@ export function Landing() {
             <OrbitSky />
             <EarthLimb />
             <div className="landing-content relative flex flex-col gap-10 pt-48 pb-28">
-              <div
-                aria-hidden="true"
+              <Pup
+                pose="stargazing"
+                alt="The pup floating in Orbit, gazing at a planet"
                 className="landing-phone-flyer landing-phone-flyer--orbit md:hidden"
-              >
-                <FlyingPup mode="float" />
-              </div>
+              />
               <ZoneHeading kicker="In Orbit · live" title="Live, and in orbit.">
                 Your app at its own HTTPS address, with logs as they happen, one-click rollback, and
                 a database when you need one.
@@ -495,12 +475,9 @@ export function Landing() {
                   Get started with GitHub
                 </Link>
               </div>
-              {/* biome-ignore lint/performance/noImgElement: small static WebP from public/brand */}
-              <img
-                src="/brand/mascot/pup-success.webp"
+              <Pup
+                pose="success"
                 alt="The pup leaping with joy, a green tick beside it"
-                width={220}
-                height={196}
                 className="w-40 md:w-56"
               />
             </div>
