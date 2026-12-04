@@ -63,6 +63,10 @@ The REST API every client and the worker go through. **Owner:** WS1 Back end & A
   - `POST /deployments/:id/cancel` works while it's queued (its build job is dropped) or building (the worker gets `stop`); anything else gets 409.
   - `POST /services/:id/restart` queues `restart` for the active deployment and emits `service.restarted`; 409 when nothing runs.
   - All three need an editor, and a token needs the deploy scope.
+- **Metrics and usage (BE-13):**
+  - The worker posts one sample per running container every 15 seconds (`POST /internal/v1/metrics`, with WORKER_TOKEN). Samples for services that don't exist are dropped, and samples are kept 7 days in `metric_samples`.
+  - `GET /services/:id/metrics?window=1h|6h|24h` gives a point per minute: CPU and memory averaged, network summed.
+  - `GET /projects/:id/usage` gives each service's vCPU-hours and GB-hours (its limits, for each 15-second slot it ran) and a cost at illustrative prices. Both are open to viewers and to Ask Lift; `src/services/metrics.ts`.
 
 **Next:** the AI plan (Nov 24).
 

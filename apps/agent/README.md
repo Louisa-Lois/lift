@@ -8,7 +8,7 @@ The AI service: onboarding planner, autofix, ops chat and watcher. Internal only
 - **Edits** (`POST /edits`): the live editor's "Edit with AI", which rewrites the selected code; `src/editor/`. It never sends a selection holding something that looks like a secret, and an answer that would write a hidden value back is refused.
 - **Ask Lift** (`POST /chat/:sessionId/messages`, the read-only part of AI-08): answers a question about a project, streaming newline-delimited JSON back to the API; `src/chat/`.
   - Each question starts with a snapshot of the project (services, their last 3 deployments, databases).
-  - Then up to 8 model calls (Sonnet 5.5, low effort), with ten read-only tools from PRD 03: services, deployments with their diagnosis, build and runtime logs, variable names, repo files, and activity.
+  - Then up to 8 model calls (Sonnet 5.5, low effort), with eleven read-only tools from PRD 03: services, deployments with their diagnosis, build and runtime logs, a service's CPU and memory (`get_metrics`, a summary of the window and its newest minutes), variable names, repo files, and activity.
   - The last call has tools switched off, so it always ends with an answer.
   - Every tool reads the public API as the person, through the `lift_svc_` credential, which can only read.
   - Every ID must belong to the project, checked before any read, and results are redacted and wrapped as untrusted. Variable values never reach the model.

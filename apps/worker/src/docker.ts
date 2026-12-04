@@ -127,9 +127,36 @@ export interface ContainerDetails {
     OOMKilled: boolean;
   };
   NetworkSettings: { Networks: Record<string, { IPAddress: string }> };
-  HostConfig?: { RestartPolicy?: { Name: string } };
+  HostConfig?: {
+    RestartPolicy?: { Name: string };
+    /** The CPU limit in billionths of a CPU (`--cpus` × 1e9); 0 when there is none. */
+    NanoCpus?: number;
+    /** The memory limit in bytes; 0 when there is none. */
+    Memory?: number;
+  };
   /** `KEY=value` pairs: the container's environment, the image's included. */
   Config?: { Env?: string[] };
+}
+
+/**
+ * One reading of a container's counters (`GET /containers/{id}/stats?one-shot=true`), as far as
+ * the metrics sampler reads it. CPU and network are running totals since the container started;
+ * the sampler turns two readings into a rate.
+ */
+export interface ContainerStats {
+  read?: string;
+  cpu_stats?: {
+    cpu_usage?: { total_usage?: number };
+    /** The host's CPU time, in nanoseconds, across all its CPUs. */
+    system_cpu_usage?: number;
+    online_cpus?: number;
+  };
+  memory_stats?: {
+    usage?: number;
+    /** cgroup v2's `inactive_file` (v1's `total_inactive_file`): page cache the kernel can drop. */
+    stats?: { inactive_file?: number; total_inactive_file?: number };
+  };
+  networks?: Record<string, { rx_bytes?: number; tx_bytes?: number }>;
 }
 
 /** The body of `POST /containers/create`, as far as Lift sets it. */
@@ -317,6 +344,21 @@ export function createDocker(socketPath: string = dockerSocketPath()) {
     async inspectContainer(id: string): Promise<ContainerDetails | null> {
       const response = await call("GET", `/containers/${encodeURIComponent(id)}/json`, [200, 404]);
       return response.status === 404 ? null : json<ContainerDetails>(response);
+    },
+
+    /**
+     * A container's counters right now (`docker stats --no-stream`, without waiting a second for
+     * another reading); null once it's gone.
+     */
+    async containerStats(id: string): Promise<ContainerStats | null> {
+      const response = await call(
+        "GET",
+        `/containers/${encodeURIComponent(id)}/stats?stream=false&one-shot=true`,
+        [200, 404],
+        undefined,
+        10_000,
+      );
+      return response.status === 404 ? null : json<ContainerStats>(response);
     },
 
     /** Containers, running or not, carrying every given `key=value` label. */

@@ -1,6 +1,7 @@
 import type {
   ContainerCreateBody,
   ContainerDetails,
+  ContainerStats,
   ContainerSummary,
   Docker,
   DockerLogLine,
@@ -16,6 +17,8 @@ interface FakeContainer {
   state?: string;
   /** `KEY=value` pairs, as `inspect` shows them. */
   env?: string[];
+  /** Its CPU limit, as `inspect` shows it (`HostConfig.NanoCpus`). */
+  nanoCpus?: number;
   removed: boolean;
 }
 
@@ -34,9 +37,12 @@ export interface FakeDockerSetup {
     labels: Record<string, string>;
     state?: string;
     env?: string[];
+    nanoCpus?: number;
   }[];
   /** What each container prints when followed; after that it keeps running until aborted. */
   followed?: Record<string, DockerLogLine[]>;
+  /** Each container's stats readings, one per call; the last one repeats. */
+  stats?: Record<string, ContainerStats[]>;
 }
 
 const running = (id: string, name: string): ContainerDetails => ({
@@ -118,6 +124,10 @@ export function fakeDocker(setup: FakeDockerSetup = {}) {
       return {
         ...running(container.id, container.name),
         Config: { Env: container.env ?? container.body?.Env ?? [] },
+        HostConfig: {
+          NanoCpus:
+            container.nanoCpus ?? (container.body?.HostConfig.NanoCpus as number | undefined) ?? 0,
+        },
       };
     },
     listContainers: async (labels: string[]): Promise<ContainerSummary[]> =>
@@ -159,6 +169,13 @@ export function fakeDocker(setup: FakeDockerSetup = {}) {
     },
     exec: async () => {
       throw new Error("unit tests pass their own probe");
+    },
+    containerStats: async (id: string): Promise<ContainerStats | null> => {
+      calls.push(`stats:${id}`);
+      const readings = setup.stats?.[id];
+      if (!find(id) || !readings || readings.length === 0) return null;
+      const reading = readings.length > 1 ? readings.shift() : readings[0];
+      return reading ?? null;
     },
   } satisfies Docker;
 

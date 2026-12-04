@@ -2,7 +2,7 @@
 
 Runs on the worker VM: consumes the build, deploy and ops queues, builds images with Railpack on BuildKit, runs app containers with limits behind Traefik, ships logs and metrics, provisions databases and reconciles what should be running. **Owner:** WS4 Infrastructure & worker. **Spec:** [docs/prd/04-infrastructure.md](../../docs/prd/04-infrastructure.md).
 
-**Today:** the build job (INF-04), the deploy job (INF-05), databases (INF-10) and runtime log shipping (the log half of INF-09). A deployment's custom domains (BE-22) get a Traefik router of their own, whose certificates come from the apps' Traefik's `custom` resolver.
+**Today:** the build job (INF-04), the deploy job (INF-05), databases (INF-10), runtime log shipping and the metrics loop (INF-09): every 15 seconds it reads each running app's CPU, memory and network from Docker (`src/metrics.ts`) and sends them to the API's internal metrics route. A deployment's custom domains (BE-22) get a Traefik router of their own, whose certificates come from the apps' Traefik's `custom` resolver.
 - **Build** (`lift-build`, one at a time by default, `BUILD_CONCURRENCY`):
   - It reports `building`, fetches the build context from the API, clones exactly the commit, builds `lift/{serviceId}:{deploymentId}` with Railpack through BuildKit, checks Docker has the image, and reports `deploying`.
   - On failure it reports `failed` with `clone_failed`, `build_failed`, or `build_timeout` after 15 minutes.

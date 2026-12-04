@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { MetricsWindow } from "./enums";
 import { codeForStatus, LiftApiError, LiftContractError, Problem } from "./errors";
 import {
   type DeploymentLogStreamEvent,
@@ -42,6 +43,7 @@ import { AnyProjectEvent, isKnownProjectEvent, type ProjectEvent } from "./schem
 import { GithubBranch, GithubFile, GithubRepo, GithubTree } from "./schemas/github";
 import { DeploymentLogEnd, LogLine, LogSnapshot } from "./schemas/logs";
 import { type AddMemberBody, ProjectMember, type UpdateMemberBody } from "./schemas/member";
+import { ProjectUsage, ServiceMetrics } from "./schemas/metrics";
 import {
   type ApplyPlanBody,
   ApplyPlanResponse,
@@ -332,6 +334,14 @@ export function createLiftClient(options: LiftClientOptions) {
       /** `GET /projects/:id/events/stream`: known events only; resume with `lastEventId`. */
       streamEvents: (projectId: string, options?: StreamOptions) =>
         streamProjectEvents(projectId, options),
+      /**
+       * `GET /projects/:id/usage`: vCPU-hours, GB-hours and an illustrative cost per service,
+       * from the metric samples between `from` and `to` (the last 7 days by default).
+       */
+      usage: (projectId: string, params: { from?: string; to?: string } = {}) =>
+        call("GET", `/projects/${segment(projectId)}/usage`, ProjectUsage, {
+          query: { from: params.from, to: params.to },
+        }),
     },
 
     services: {
@@ -359,6 +369,11 @@ export function createLiftClient(options: LiftClientOptions) {
       /** `GET /services/:id/logs/stream`: `log` events as the app prints them (or after `lastEventId`). */
       streamLogs: (serviceId: string, options?: StreamOptions) =>
         streamServiceLogs(serviceId, options),
+      /** `GET /services/:id/metrics`: CPU, memory and network per minute, oldest first. */
+      metrics: (serviceId: string, params: { window?: MetricsWindow } = {}) =>
+        call("GET", `/services/${segment(serviceId)}/metrics`, ServiceMetrics, {
+          query: { window: params.window },
+        }),
     },
 
     deployments: {

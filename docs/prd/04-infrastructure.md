@@ -182,7 +182,7 @@ Credits can pay the bill, but the budget counts spending before credits, so they
 ### By Nov 23 (everything works by hand)
 
 - [ ] **INF-08** Zero-downtime swap and removal of old containers
-- [ ] **INF-09** Runtime log shipping and the metrics loop
+- [x] **INF-09** Runtime log shipping and the metrics loop
 - [ ] **INF-10** Database provisioning and deprovisioning; project networks and service aliases
 - [x] **INF-11** Hardening checklist items 1 to 8
 - [ ] **INF-12** Reconciliation loop

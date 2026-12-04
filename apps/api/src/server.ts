@@ -17,6 +17,7 @@ import { routeGuard } from "./plugins/scopes";
 import { internalAgentRoutes } from "./routes/internal/agent";
 import { internalDatabaseRoutes } from "./routes/internal/databases";
 import { internalDeploymentRoutes } from "./routes/internal/deployments";
+import { internalMetricRoutes } from "./routes/internal/metrics";
 import { agentChatRoutes } from "./routes/v1/agent-chat";
 import { authRoutes } from "./routes/v1/auth";
 import { cliLoginRoutes } from "./routes/v1/cli-logins";
@@ -32,6 +33,7 @@ import { healthRoutes } from "./routes/v1/health";
 import { logRoutes } from "./routes/v1/logs";
 import { meRoutes } from "./routes/v1/me";
 import { memberRoutes } from "./routes/v1/members";
+import { metricRoutes } from "./routes/v1/metrics";
 import { planRoutes } from "./routes/v1/plans";
 import { projectRoutes } from "./routes/v1/projects";
 import { serviceRoutes } from "./routes/v1/services";
@@ -150,6 +152,7 @@ export function buildServer(env: Env, options: ServerOptions = {}) {
   const heartbeatMs = options.sseHeartbeatMs ?? SSE_HEARTBEAT_MS;
   app.register(eventRoutes, { prefix: API_BASE_PATH, heartbeatMs });
   app.register(logRoutes, { prefix: API_BASE_PATH, heartbeatMs });
+  app.register(metricRoutes, { prefix: API_BASE_PATH });
   app.register(agentChatRoutes, {
     prefix: API_BASE_PATH,
     agent,
@@ -171,6 +174,7 @@ export function buildServer(env: Env, options: ServerOptions = {}) {
     workerToken: env.WORKER_TOKEN,
     secretBox,
   });
+  app.register(internalMetricRoutes, { prefix: INTERNAL_BASE_PATH, workerToken: env.WORKER_TOKEN });
   // The agent service's routes (AI-06), with AGENT_SERVICE_TOKEN.
   app.register(internalAgentRoutes, {
     prefix: INTERNAL_BASE_PATH,

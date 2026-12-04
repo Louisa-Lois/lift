@@ -10,10 +10,13 @@ import {
   FilePath,
   LiftApiError,
   LOG_SNAPSHOT_MAX_LINES,
+  type MetricPoint,
+  MetricsWindow,
   type ProjectDetail,
   type ProjectEvent,
   type Service,
   ServiceId,
+  type ServiceMetrics,
   ServiceSettings,
 } from "@lift/shared";
 import { z } from "zod";
@@ -151,6 +154,50 @@ function serviceFacts(service: Service) {
     url: service.url,
     activeDeploymentId: service.activeDeploymentId,
     latestDeployment: service.latestDeployment ? deploymentFacts(service.latestDeployment) : null,
+  };
+}
+
+/** How many of the newest minutes `get_metrics` lists one by one, after its summary. */
+export const METRICS_RECENT_MINUTES = 15;
+
+const one = (value: number) => Math.round(value * 10) / 10;
+
+/**
+ * A service's metrics as the model sees them: for each measure, where it is now, its average and
+ * its peak (and when), then the newest minutes one by one. Short on purpose: a day is 1,440
+ * points, and the summary answers "is it busy, is it running out of memory".
+ */
+export function metricsFacts(service: Service, metrics: ServiceMetrics) {
+  const { points } = metrics;
+  if (points.length === 0) {
+    return {
+      window: metrics.window,
+      minutesWithSamples: 0,
+      note: "No samples in this window: the service wasn't running, or it started under a minute ago.",
+    };
+  }
+  const measure = (key: keyof Omit<MetricPoint, "ts">) => {
+    const values = points.map((point) => point[key]);
+    const peak = Math.max(...values);
+    return {
+      now: values.at(-1),
+      average: one(values.reduce((sum, value) => sum + value, 0) / values.length),
+      peak,
+      peakAt: points[values.indexOf(peak)]?.ts,
+    };
+  };
+  return {
+    window: metrics.window,
+    minutesWithSamples: points.length,
+    firstMinute: points[0]?.ts,
+    lastMinute: points.at(-1)?.ts,
+    limits: { vcpu: service.cpu, memoryMb: service.memoryMb },
+    cpuPercentOfLimit: measure("cpuPct"),
+    memoryMb: measure("memMb"),
+    networkKbPerMinute: { received: measure("netRxKb"), sent: measure("netTxKb") },
+    newestMinutes: points
+      .slice(-METRICS_RECENT_MINUTES)
+      .map((point) => ({ ts: point.ts, cpuPct: point.cpuPct, memMb: point.memMb })),
   };
 }
 
@@ -331,6 +378,21 @@ export const CHAT_TOOLS = {
       return untrusted(
         `runtime log of ${service.name}`,
         lines.length > 0 ? numbered(lines) : "(no lines match)",
+      );
+    },
+  }),
+
+  get_metrics: tool({
+    description:
+      "A running service's CPU, memory and network over the last hour (or `6h`, `24h`), from samples taken every 15 seconds: now, average and peak for each, then the newest minutes one by one. CPU is a percentage of the service's CPU limit; memory is MB, against its limit. Use it for slowness, crashes from memory, or whether a service is busy.",
+    input: z.object({ serviceId: ServiceId, window: MetricsWindow.default("1h") }),
+    summary: ({ serviceId }, scope) => `Checked ${nameOf(scope, serviceId)}'s CPU and memory`,
+    async run({ serviceId, window }, scope) {
+      const service = serviceIn(scope, serviceId);
+      const metrics = await scope.api.services.metrics(serviceId, { window });
+      return untrusted(
+        `metrics of ${service.name}`,
+        JSON.stringify(metricsFacts(service, metrics)),
       );
     },
   }),

@@ -239,7 +239,7 @@ The API owns authentication for everything. Agent routes check the user and proj
 - [ ] **BE-10** Databases: provision and deprovision flow, credentials, automatic `DATABASE_URL` and `REDIS_URL`
 - [ ] **BE-11** Rollback, cancel, restart, newest-wins
 - [ ] **BE-12** Runtime logs: snapshot, search, SSE
-- [ ] **BE-13** Metrics ingest and query; usage
+- [x] **BE-13** Metrics ingest and query; usage
 - [ ] **BE-14** API tokens, CLI login flow, token-to-session exchange
 - [ ] **BE-15** Members, and role checks on every route
 - [ ] **BE-16** Desired-state endpoint for the worker
