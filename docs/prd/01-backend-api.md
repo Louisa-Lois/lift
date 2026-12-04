@@ -123,7 +123,8 @@ All public routes sit under `/api/v1`, need a session or bearer token unless mar
 | `POST /services/:id/editor/discard` | `{ paths? }` resets drafts to the last commit | editor | web |
 | `POST /agent/plans` | `{ owner, repo, branch?, commitSha? }` → OnboardingPlan (proxied to the agent; up to 60 s). With `commitSha` the assistant reads that commit instead of the branch head, and the plan keeps the branch for the service to follow (the evaluation pins a commit per repo) | any | web, cli, mcp, evals |
 | `POST /agent/plans/:id/apply` | Create the project, services, databases and variables from a plan, then the first deploy | any | web, cli, mcp |
-| `POST /projects/:id/agent/messages` | `{ sessionId?, text }` → SSE stream of the assistant's reply | viewer; writes need an editor's approval | web, cli |
+| `POST /projects/:id/agent/messages` | `{ sessionId?, text }` → SSE stream of the assistant's reply (`text_delta`, `tool_call`, then `done` with `{ sessionId, messageId, outcome }`). Without `sessionId` it starts a new conversation. Read-only for now (Ask Lift) | viewer; writes need an editor's approval | web, cli |
+| `GET /projects/:id/agent/messages` | Your newest conversation in the project: `{ sessionId, messages }`, its last 20 messages | viewer | web |
 | `POST /agent/actions/:id/approve` · `/reject` | Decide on a proposed write | editor | web |
 | `GET /evals/runs` · `GET /evals/runs/:id` | Evaluation results | any | web |
 | `POST /webhooks/github?service=svc_…` | GitHub push events, signature-checked | public | GitHub |

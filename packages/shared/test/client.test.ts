@@ -141,6 +141,14 @@ const cases: Case[] = [
     returns: { data: [fx.events[0]], nextCursor: "2" },
   },
   {
+    name: "chat.conversation",
+    call: (c) => c.chat.conversation(fx.project.id),
+    method: "GET",
+    path: `/projects/${fx.project.id}/agent/messages`,
+    response: () => json(200, { sessionId: null, messages: [] }),
+    returns: { sessionId: null, messages: [] },
+  },
+  {
     name: "projects.create",
     call: (c) => c.projects.create({ name: "Demo shop" }),
     method: "POST",
@@ -464,6 +472,55 @@ describe("errors", () => {
 
 describe("streams", () => {
   const line = (n: number) => fx.buildLog[n];
+
+  it("asks Lift with a POST and yields its answer: text, look-ups, then done, skipping unknown events", async () => {
+    const session = "ags_aaaaaaaaaaaaaaaaaaaaaaaa";
+    const chip = { id: "toolu_1", tool: "list_services", summary: "Listed the services" };
+    const body = [
+      ": connected\n\n",
+      `event: tool_call\ndata: ${JSON.stringify({ ...chip, status: "running" })}\n\n`,
+      `event: approval_required\ndata: ${JSON.stringify({ actionId: "act_aaaaaaaaaaaaaaaaaaaaaaaa", summary: "x" })}\n\n`,
+      `event: future_event\ndata: {}\n\n`,
+      `event: text_delta\ndata: {"text":"Two "}\n\nevent: text_delta\ndata: {"te`,
+      `xt":"services."}\n\n`,
+      `event: done\ndata: ${JSON.stringify({ sessionId: session, messageId: null, outcome: "answered" })}\n\n`,
+    ];
+    const { fetch, calls } = mockFetch(sse(body));
+    const client = createLiftClient({ baseUrl: BASE, token: TOKEN, fetch });
+
+    const events = [];
+    for await (const event of client.chat.send(fx.project.id, { text: "What runs here?" })) {
+      events.push(event);
+    }
+
+    expect(events).toEqual([
+      { event: "tool_call", data: { ...chip, status: "running" } },
+      { event: "text_delta", data: { text: "Two " } },
+      { event: "text_delta", data: { text: "services." } },
+      { event: "done", data: { sessionId: session, messageId: null, outcome: "answered" } },
+    ]);
+    expect(calls[0]).toMatchObject({
+      url: `${BASE}/projects/${fx.project.id}/agent/messages`,
+      method: "POST",
+      body: { text: "What runs here?" },
+    });
+    expect(calls[0]?.headers.get("accept")).toBe("text/event-stream");
+    expect(calls[0]?.headers.get("content-type")).toBe("application/json");
+  });
+
+  it("throws the API's problem when Lift can't start an answer", async () => {
+    const { fetch } = mockFetch(
+      problem(429, "rate_limited", { detail: "You've used today's AI budget." }),
+    );
+    const client = createLiftClient({ baseUrl: BASE, fetch });
+    const error = await (async () => {
+      for await (const _ of client.chat.send(fx.project.id, { text: "Hi" })) {
+        // nothing comes
+      }
+    })().catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(LiftApiError);
+    expect((error as LiftApiError).status).toBe(429);
+  });
 
   it("yields typed log lines and the end event, across chunk boundaries", async () => {
     const first = line(0);

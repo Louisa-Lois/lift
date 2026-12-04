@@ -1,9 +1,11 @@
 import {
   AddMemberBody,
+  type AgentMessage,
   API_BASE_PATH,
   type ApiToken,
   appHostname,
   appUrl,
+  type ChatToolCall,
   CreateDatabaseBody,
   CreatePlanBody,
   CreateProjectBody,
@@ -26,6 +28,7 @@ import {
   type ProjectDetail,
   type ProjectListItem,
   type ProjectMember,
+  SendAgentMessageBody,
   type Service,
   UpdateMemberBody,
   UpdateServiceBody,
@@ -248,7 +251,78 @@ const heartbeats = (signal: AbortSignal, send: (frame: string) => void) =>
     });
   });
 
+/** Ask Lift with mocks on: one conversation, kept in memory, and one scripted answer. */
+const askLift: { sessionId: string | null; messages: AgentMessage[] } = {
+  sessionId: null,
+  messages: [],
+};
+
+/** A believable answer about the demo's failed web deploy, streamed like the real one. */
+function askLiftScript() {
+  const failed = fixtures.deploymentDetails[fixtures.fixtureIds.deployments.webFailed];
+  const sha = failed?.commitSha.slice(0, 7) ?? "0000000";
+  const tools: Omit<ChatToolCall, "status">[] = [
+    { id: newId("act"), tool: "get_deployment", summary: `Opened web's deploy ${sha}` },
+    {
+      id: newId("act"),
+      tool: "get_build_logs",
+      summary: `Read the build log of web's deploy ${sha}`,
+    },
+    { id: newId("act"), tool: "read_file", summary: "Read package.json" },
+  ];
+  const text = [
+    `web's deploy ${sha} failed because Next.js 16 needs Node 20.9 or later, but the build ran on Node 18.20.4 (line 17 of the build log).`,
+    "",
+    'The repo\'s `package.json` pins `"engines": { "node": "18.x" }`, so Railpack picked Node 18.',
+    "",
+    '- Change it to `">=20.9"`, commit and push; or open web\'s editor with Open editor and use Commit & deploy.',
+    "- Or set `RAILPACK_NODE_VERSION` to `22` in web's Variables tab, then Redeploy.",
+  ].join("\n");
+  return { tools, text };
+}
+
 export const handlers = [
+  http.get(api("/projects/:projectId/agent/messages"), () =>
+    HttpResponse.json({ sessionId: askLift.sessionId, messages: askLift.messages.slice(-20) }),
+  ),
+  http.post(api("/projects/:projectId/agent/messages"), async ({ request }) => {
+    const body = SendAgentMessageBody.parse(await request.json());
+    const sessionId = body.sessionId ?? newId("ags");
+    if (!body.sessionId) askLift.messages = [];
+    askLift.sessionId = sessionId;
+    const now = new Date().toISOString();
+    askLift.messages.push({
+      id: newId("msg"),
+      role: "user",
+      text: body.text,
+      tools: [],
+      createdAt: now,
+    });
+    const { tools, text } = askLiftScript();
+    return eventStream(request.signal, async (send) => {
+      const frame = (event: string, data: unknown) =>
+        send(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      for (const tool of tools) {
+        frame("tool_call", { ...tool, status: "running" });
+        await pause(500);
+        frame("tool_call", { ...tool, status: "done" });
+      }
+      for (const word of text.match(/\S+\s*/g) ?? []) {
+        if (request.signal.aborted) return;
+        frame("text_delta", { text: word });
+        await pause(25);
+      }
+      const message: AgentMessage = {
+        id: newId("msg"),
+        role: "assistant",
+        text,
+        tools: tools.map((tool) => ({ ...tool, status: "done" as const })),
+        createdAt: new Date().toISOString(),
+      };
+      askLift.messages.push(message);
+      frame("done", { sessionId, messageId: message.id, outcome: "answered" });
+    });
+  }),
   http.get(api("/health"), () => HttpResponse.json({ status: "ok" })),
   http.get(api("/me"), () => HttpResponse.json(fixtures.me)),
   http.post(api("/auth/logout"), () => new HttpResponse(null, { status: 204 })),

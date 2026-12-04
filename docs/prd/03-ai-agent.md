@@ -200,7 +200,7 @@ Every 5 minutes per active service: error lines per minute in runtime logs, rest
 
 - [ ] **AI-06** Autofix loop with automatic configuration fixes and redeploys
 - [ ] **AI-07** Patch proposals for code problems (diagnosis card; pull request on approval)
-- [ ] **AI-08** Ops chat with streaming and approvals
+- [ ] **AI-08** Ops chat with streaming and approvals. The read-only part, Ask Lift, is built: streaming, the read-only tools and saved conversations. Approvals are still to come
 - [ ] **AI-09** MCP server over stdio, tested from Claude Code, Cursor and Codex
 - [ ] **AI-10** Full 30-case evaluation with deployments and autofix; results on `/evals`
 - [ ] **AI-11** (cut list) MCP over HTTP

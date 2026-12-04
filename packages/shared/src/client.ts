@@ -9,6 +9,12 @@ import {
   STREAM_PATHS,
 } from "./events";
 import {
+  AgentConversation,
+  CHAT_STREAM_EVENTS,
+  type ChatStreamEvent,
+  type SendAgentMessageBody,
+} from "./schemas/agent";
+import {
   CliLoginDecisionResponse,
   CreateSessionResponse,
   PollCliLoginResponse,
@@ -178,6 +184,47 @@ export function createLiftClient(options: LiftClientOptions) {
       );
     }
     yield* readSse(response.body);
+  }
+
+  /** A POST whose answer is an event stream: Ask Lift's reply. */
+  async function* streamPost(path: string, body: unknown, signal?: AbortSignal) {
+    const response = await fetcher(url(path), {
+      method: "POST",
+      headers: headers({ Accept: "text/event-stream", "Content-Type": "application/json" }),
+      body: JSON.stringify(body),
+      signal,
+    });
+    if (!response.ok) throw await errorFrom(response);
+    if (!response.body) {
+      throw new LiftContractError(
+        "POST",
+        path,
+        response.status,
+        new Error("The stream has no body"),
+      );
+    }
+    yield* readSse(response.body);
+  }
+
+  /** Ask Lift's reply, event by event. Events this version doesn't know are left out. */
+  async function* askLift(
+    projectId: string,
+    body: z.input<typeof SendAgentMessageBody>,
+    options: { signal?: AbortSignal } = {},
+  ): AsyncGenerator<ChatStreamEvent> {
+    const path = `/projects/${segment(projectId)}/agent/messages`;
+    for await (const message of streamPost(path, body, options.signal)) {
+      if (message.event === "text_delta") {
+        const data = check(CHAT_STREAM_EVENTS.text_delta, message.data, "POST", path);
+        yield { event: "text_delta", data };
+      } else if (message.event === "tool_call") {
+        const data = check(CHAT_STREAM_EVENTS.tool_call, message.data, "POST", path);
+        yield { event: "tool_call", data };
+      } else if (message.event === "done") {
+        yield { event: "done", data: check(CHAT_STREAM_EVENTS.done, message.data, "POST", path) };
+        return;
+      }
+    }
   }
 
   async function* streamDeploymentLogs(
@@ -464,6 +511,18 @@ export function createLiftClient(options: LiftClientOptions) {
       /** `POST /agent/plans/:id/apply`: creates what the plan says, then the first deployment. */
       apply: (planId: string, body: z.input<typeof ApplyPlanBody>) =>
         call("POST", `/agent/plans/${segment(planId)}/apply`, ApplyPlanResponse, { body }),
+    },
+
+    /** Ask Lift (AI-08, read-only): questions about a project, answered from its status and logs. */
+    chat: {
+      /** `GET /projects/:id/agent/messages`: your newest conversation here, its last 20 messages. */
+      conversation: (projectId: string) =>
+        call("GET", `/projects/${segment(projectId)}/agent/messages`, AgentConversation),
+      /**
+       * `POST /projects/:id/agent/messages`: asks a question, and yields the answer as it comes:
+       * text, the look-ups it makes, and `done` with the saved conversation's ID.
+       */
+      send: askLift,
     },
 
     /** Absolute URLs for things the browser opens itself: EventSource, the sign-in redirect. */

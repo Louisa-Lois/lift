@@ -30,7 +30,12 @@ const PUBLIC_ROUTES = [
  * GET routes the agent service may not call, though they only read: tokens are none of its
  * business, and credentials hold a password. Every other GET route takes it; nothing else does.
  */
-const AGENT_REFUSED = ["GET /api/v1/tokens", "GET /api/v1/databases/:databaseId/credentials"];
+const AGENT_REFUSED = [
+  "GET /api/v1/tokens",
+  "GET /api/v1/databases/:databaseId/credentials",
+  // A person's Ask Lift conversation is theirs; the assistant never reads one back.
+  "GET /api/v1/projects/:projectId/agent/messages",
+];
 
 /** A well-formed value for each path parameter; a route with a new parameter needs one here. */
 const SAMPLE_PARAMS: Record<string, string> = {

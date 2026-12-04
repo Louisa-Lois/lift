@@ -17,6 +17,7 @@ import { routeGuard } from "./plugins/scopes";
 import { internalAgentRoutes } from "./routes/internal/agent";
 import { internalDatabaseRoutes } from "./routes/internal/databases";
 import { internalDeploymentRoutes } from "./routes/internal/deployments";
+import { agentChatRoutes } from "./routes/v1/agent-chat";
 import { authRoutes } from "./routes/v1/auth";
 import { cliLoginRoutes } from "./routes/v1/cli-logins";
 import { cspReportRoutes } from "./routes/v1/csp-reports";
@@ -140,6 +141,7 @@ export function buildServer(env: Env, options: ServerOptions = {}) {
   const heartbeatMs = options.sseHeartbeatMs ?? SSE_HEARTBEAT_MS;
   app.register(eventRoutes, { prefix: API_BASE_PATH, heartbeatMs });
   app.register(logRoutes, { prefix: API_BASE_PATH, heartbeatMs });
+  app.register(agentChatRoutes, { prefix: API_BASE_PATH, agent, heartbeatMs });
 
   // The worker's routes: reachable only on the private IP, never through Traefik.
   app.register(internalDeploymentRoutes, {

@@ -5,6 +5,7 @@ import { FolderGit2Icon, PlusIcon, SettingsIcon } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ActivityFeed } from "@/components/activity-feed";
+import { AskLiftButton } from "@/components/ask-lift/ask-lift";
 import { DatabasesSection } from "@/components/databases-section";
 import { EmptyState } from "@/components/empty-state";
 import { ProjectCanvas } from "@/components/project-canvas";
@@ -90,7 +91,8 @@ export function ProjectOverview({ projectId }: { projectId: string }) {
             {lastDeploy ? ` · Last deploy ${timeAgo(lastDeploy)}` : ""}
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <AskLiftButton />
           <Button asChild variant="outline">
             <Link href={`/p/${projectId}/settings`}>
               <SettingsIcon aria-hidden="true" />

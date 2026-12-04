@@ -11,6 +11,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ExternalLinkIcon, GitCommitHorizontalIcon, RotateCcwIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { AskLiftButton } from "@/components/ask-lift/ask-lift";
 import {
   CancelDeploymentButton,
   RedeployButton,
@@ -181,6 +182,12 @@ export function DeploymentView({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {d.status === "failed" ? (
+            <AskLiftButton
+              label="Ask Lift why"
+              question={`Why did ${service.data?.name ?? "this service"}'s deploy ${sha} fail?`}
+            />
+          ) : null}
           {canEdit && (d.status === "queued" || d.status === "building") ? (
             <CancelDeploymentButton deployment={d} />
           ) : null}

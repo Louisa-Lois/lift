@@ -1,5 +1,6 @@
 import {
   AGENT_USER_HEADER,
+  type AgentChatRequest,
   type AgentPlanRequest,
   AgentPlanResponse,
   EditSuggestion,
@@ -14,6 +15,8 @@ import { problem } from "../lib/problem";
 export const PLAN_TIMEOUT_MS = 60_000;
 /** How long the API waits for an AI edit: the agent gives up after 40 seconds. */
 export const EDIT_TIMEOUT_MS = 45_000;
+/** How long an Ask Lift answer may stream: the agent gives up on a question after 90 seconds. */
+export const CHAT_TIMEOUT_MS = 120_000;
 
 /**
  * The agent's answers the API passes on as they are. Anything else (its token check failing,
@@ -79,15 +82,7 @@ export function createAgentClient(options: AgentClientOptions) {
         cause: error,
       });
     }
-    if (!response.ok) {
-      const answered = Problem.safeParse(await response.json().catch(() => null));
-      if (answered.success && PASSED_ON.includes(answered.data.code)) {
-        throw problem(answered.data.code, answered.data.detail);
-      }
-      throw problem("upstream_unavailable", `The assistant answered ${response.status}.`, {
-        cause: answered.success ? answered.data : undefined,
-      });
-    }
+    if (!response.ok) throw await refusalFrom(response);
     const parsed = schema.safeParse(await response.json().catch(() => null));
     if (!parsed.success) {
       throw problem("upstream_unavailable", wait.broken, { cause: parsed.error });
@@ -95,7 +90,68 @@ export function createAgentClient(options: AgentClientOptions) {
     return parsed.data;
   }
 
+  /** The agent's own explanations (PASSED_ON) as they are; anything else as upstream_unavailable. */
+  async function refusalFrom(response: Response) {
+    const answered = Problem.safeParse(await response.json().catch(() => null));
+    if (answered.success && PASSED_ON.includes(answered.data.code)) {
+      return problem(answered.data.code, answered.data.detail);
+    }
+    return problem("upstream_unavailable", `The assistant answered ${response.status}.`, {
+      cause: answered.success ? answered.data : undefined,
+    });
+  }
+
+  /**
+   * Ask Lift: one question as `userId`. Resolves with the answer's stream (newline-delimited JSON)
+   * once the agent has started it; what stops it before then (a spent budget, no model) is thrown
+   * like the other routes' problems. `signal` ends it early: the person pressed Stop, or left.
+   */
+  async function chat(
+    userId: string,
+    sessionId: string,
+    body: AgentChatRequest,
+    signal: AbortSignal,
+  ): Promise<ReadableStream<Uint8Array>> {
+    if (!options.token) {
+      throw problem(
+        "upstream_unavailable",
+        "The assistant isn't set up on this server (AGENT_SERVICE_TOKEN).",
+      );
+    }
+    let response: Response;
+    try {
+      response = await fetchFn(`${base}/chat/${encodeURIComponent(sessionId)}/messages`, {
+        method: "POST",
+        headers: {
+          Accept: "application/x-ndjson",
+          Authorization: `Bearer ${options.token}`,
+          "Content-Type": "application/json",
+          [AGENT_USER_HEADER]: userId,
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.any([
+          signal,
+          AbortSignal.timeout(options.timeoutMs ?? CHAT_TIMEOUT_MS),
+        ]),
+      });
+    } catch (error) {
+      throw problem(
+        "upstream_unavailable",
+        "The assistant isn't reachable right now. Try again in a minute.",
+        { cause: error },
+      );
+    }
+    if (!response.ok) throw await refusalFrom(response);
+    if (!response.body) {
+      throw problem("upstream_unavailable", "The assistant's answer had no body.");
+    }
+    return response.body;
+  }
+
   return {
+    /** Ask Lift's answer stream (AI-08, read-only). */
+    chat,
+
     /** BE-19: the agent's plan for a repo the user can read, at a commit the API resolved. */
     plan: (userId: string, body: AgentPlanRequest): Promise<AgentPlanResponse> =>
       post("/plans", userId, body, AgentPlanResponse, {

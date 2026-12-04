@@ -19,6 +19,8 @@ export const queryKeys = {
   members: (projectId: string) => ["members", projectId] as const,
   plan: (planId: string) => ["plan", planId] as const,
   diagnosis: (deploymentId: string) => ["diagnosis", deploymentId] as const,
+  /** Your newest Ask Lift conversation in a project. */
+  agentConversation: (projectId: string) => ["agent-conversation", projectId] as const,
   editorTree: (serviceId: string) => ["editor", "tree", serviceId] as const,
   editorChanges: (serviceId: string) => ["editor", "changes", serviceId] as const,
   githubRepos: (query: string) => ["github", "repos", query] as const,

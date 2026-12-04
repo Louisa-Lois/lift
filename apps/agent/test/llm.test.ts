@@ -1,7 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { CHAT_TOOL_DEFINITIONS } from "../src/chat/tools";
 import {
+  anthropicChatModel,
   anthropicModel,
   BudgetSpent,
   createLlm,
@@ -267,5 +269,141 @@ describe("the Anthropic request", () => {
       });
       expect(result.kind).toBe(kind);
     }
+  });
+});
+
+describe("Ask Lift's Anthropic request", () => {
+  /** Answers like the Messages API's stream: a sentence, then a tool call, stopping to use it. */
+  function streamingFetch() {
+    const bodies: Record<string, unknown>[] = [];
+    const events: [string, object][] = [
+      [
+        "message_start",
+        {
+          type: "message_start",
+          message: {
+            id: "msg_test",
+            type: "message",
+            role: "assistant",
+            model: "claude-sonnet-5-5",
+            content: [],
+            stop_reason: null,
+            stop_sequence: null,
+            usage: { input_tokens: 900, output_tokens: 1, cache_read_input_tokens: 600 },
+          },
+        },
+      ],
+      [
+        "content_block_start",
+        { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+      ],
+      [
+        "content_block_delta",
+        { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "Let me " } },
+      ],
+      [
+        "content_block_delta",
+        { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "look." } },
+      ],
+      ["content_block_stop", { type: "content_block_stop", index: 0 }],
+      [
+        "content_block_start",
+        {
+          type: "content_block_start",
+          index: 1,
+          content_block: { type: "tool_use", id: "toolu_1", name: "list_services", input: {} },
+        },
+      ],
+      [
+        "content_block_delta",
+        {
+          type: "content_block_delta",
+          index: 1,
+          delta: { type: "input_json_delta", partial_json: "{}" },
+        },
+      ],
+      ["content_block_stop", { type: "content_block_stop", index: 1 }],
+      [
+        "message_delta",
+        {
+          type: "message_delta",
+          delta: { stop_reason: "tool_use", stop_sequence: null },
+          usage: { output_tokens: 40 },
+        },
+      ],
+      ["message_stop", { type: "message_stop" }],
+    ];
+    const fetch: typeof globalThis.fetch = async (_input, init) => {
+      bodies.push(JSON.parse(String(init?.body)));
+      const body = events
+        .map(([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+        .join("");
+      return new Response(body, { headers: { "content-type": "text/event-stream" } });
+    };
+    return { fetch, bodies };
+  }
+
+  const call = (
+    fetch: typeof globalThis.fetch,
+    toolChoice: "auto" | "none",
+    onText = (_: string) => {},
+  ) =>
+    anthropicChatModel("sk-test-not-a-key", { fetch })({
+      job: "chat",
+      system: "System text",
+      tools: CHAT_TOOL_DEFINITIONS,
+      messages: [{ role: "user", content: "Why did it fail?" }],
+      toolChoice,
+      timeoutMs: 10_000,
+      onText,
+    });
+
+  it("streams on Sonnet 5.5 at low effort, with no forced tool, no temperature and thinking left adaptive", async () => {
+    const { fetch, bodies } = streamingFetch();
+    await call(fetch, "auto");
+    const body = bodies[0] ?? {};
+    expect(body).toMatchObject({
+      model: "claude-sonnet-5-5",
+      stream: true,
+      output_config: { effort: "low" },
+      tool_choice: { type: "auto" },
+    });
+    expect(body).not.toHaveProperty("thinking");
+    expect(body).not.toHaveProperty("temperature");
+  });
+
+  it("caches the system prompt and tools, and the conversation's growing tail", async () => {
+    const { fetch, bodies } = streamingFetch();
+    await call(fetch, "auto");
+    const body = bodies[0] ?? {};
+    expect(body.system).toEqual([
+      { type: "text", text: "System text", cache_control: { type: "ephemeral" } },
+    ]);
+    expect(body.cache_control).toEqual({ type: "ephemeral" });
+    const tools = body.tools as { name: string; eager_input_streaming?: boolean }[];
+    expect(tools.map((tool) => tool.name)).toEqual(CHAT_TOOL_DEFINITIONS.map((tool) => tool.name));
+    expect(tools.every((tool) => tool.eager_input_streaming === true)).toBe(true);
+  });
+
+  it("switches tools off for the last step", async () => {
+    const { fetch, bodies } = streamingFetch();
+    await call(fetch, "none");
+    expect(bodies[0]?.tool_choice).toEqual({ type: "none" });
+  });
+
+  it("passes text on as it streams, and returns the whole step with its usage", async () => {
+    const { fetch } = streamingFetch();
+    const deltas: string[] = [];
+    const answer = await call(fetch, "auto", (text) => deltas.push(text));
+    expect(deltas).toEqual(["Let me ", "look."]);
+    expect(answer.stopReason).toBe("tool_use");
+    expect(answer.content.map((block) => block.type)).toEqual(["text", "tool_use"]);
+    expect(answer.content[1]).toMatchObject({ id: "toolu_1", name: "list_services", input: {} });
+    expect(answer.usage).toEqual({
+      inputTokens: 900,
+      outputTokens: 40,
+      cacheReadTokens: 600,
+      cacheWriteTokens: 0,
+    });
   });
 });
