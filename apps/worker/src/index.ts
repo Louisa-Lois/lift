@@ -12,6 +12,7 @@ import { type Env, loadEnv } from "./env";
 import { createInternalApi } from "./internal-api";
 import { createLogSink } from "./log-sink";
 import { createLogger } from "./logger";
+import { createMetricsSampler } from "./metrics";
 import { processOp } from "./ops/process-ops";
 import { createRuntimeLogShipper } from "./runtime-logs";
 
@@ -126,9 +127,14 @@ async function start(env: Env): Promise<void> {
   // INF-09's log half: what running apps print, for the dashboard's Logs tab (BE-12).
   const runtimeLogs = createRuntimeLogShipper({ docker, redis: logRedis, log });
   runtimeLogs.start();
+  // INF-09's metrics half: each app's CPU, memory and network every 15 s, for the Metrics tab
+  // and the usage page (BE-13).
+  const metrics = createMetricsSampler({ docker, api, log });
+  metrics.start();
 
   closers.push(
     () => Promise.all(workers.map((worker) => worker.close())),
+    () => metrics.stop(),
     async () => {
       // The shipper sends its last lines before the connection they go through closes.
       await runtimeLogs.stop();

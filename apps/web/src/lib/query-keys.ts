@@ -15,6 +15,8 @@ export const queryKeys = {
   revealedVariables: (serviceId: string) => ["variables", serviceId, "revealed"] as const,
   databases: (projectId: string) => ["databases", projectId] as const,
   domains: (serviceId: string) => ["domains", serviceId] as const,
+  /** A service's metrics over one window (BE-13). */
+  metrics: (serviceId: string, window: string) => ["metrics", serviceId, window] as const,
   usage: (projectId: string) => ["usage", projectId] as const,
   tokens: ["tokens"] as const,
   members: (projectId: string) => ["members", projectId] as const,

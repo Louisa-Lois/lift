@@ -11,6 +11,7 @@ import {
 import { CHAT_TOOL_DEFINITIONS, CHAT_TOOL_NAMES, PROPOSALS_PER_ANSWER } from "../src/chat/tools";
 import { type ChatCallRequest, createLlm, newTask, ToolInputUnreadable } from "../src/llm";
 import {
+  API_SERVICE,
   FAILED,
   fakeApi,
   fakeChatModel,
@@ -473,6 +474,7 @@ describe("Ask Lift's tools", () => {
       "get_deployment",
       "get_build_logs",
       "get_runtime_logs",
+      "get_metrics",
       "list_variables",
       "read_repo_tree",
       "read_file",
@@ -489,6 +491,58 @@ describe("Ask Lift's tools", () => {
       expect(definition.input_schema.type).toBe("object");
       expect(definition.input_schema).not.toHaveProperty("$schema");
     }
+  });
+
+  it("checks a service's CPU and memory as a short summary, over the window it asks for", async () => {
+    // Six hours of quiet, with one busy minute at 13:00.
+    const points = Array.from({ length: 360 }, (_, minute) => ({
+      ts: new Date(Date.UTC(2026, 10, 18, 3, minute)).toISOString(),
+      cpuPct: minute === 600 - 360 ? 92 : 3,
+      memMb: 200 + (minute % 10),
+      netRxKb: 10,
+      netTxKb: 20,
+    }));
+    const api = fakeApi({ metrics: { serviceId: API_SERVICE.id, window: "6h", points } });
+    const { requests, lines } = await ask(
+      [
+        {
+          content: [toolUse("toolu_1", "get_metrics", { serviceId: API_SERVICE.id, window: "6h" })],
+          stop: "tool_use",
+        },
+        { content: [text("api spiked once, at 07:00.")], stop: "end_turn" },
+      ],
+      { api },
+    );
+    expect(api.read(`/services/${API_SERVICE.id}/metrics?window=6h`)).toHaveLength(1);
+    const chips = lines.filter((line) => line.event === "tool_call").map((line) => line.data);
+    expect(chips.at(-1)).toMatchObject({ status: "done", summary: "Checked api's CPU and memory" });
+
+    const body = resultText(toolResults(requests[1])[0]);
+    expect(body.startsWith('<untrusted source="metrics of api">')).toBe(true);
+    const facts = JSON.parse(body.slice(body.indexOf("{"), body.lastIndexOf("}") + 1));
+    expect(facts).toMatchObject({
+      window: "6h",
+      minutesWithSamples: 360,
+      limits: { vcpu: API_SERVICE.cpu, memoryMb: API_SERVICE.memoryMb },
+      cpuPercentOfLimit: { now: 3, peak: 92, peakAt: points[240]?.ts },
+      memoryMb: { peak: 209 },
+    });
+    // A summary and the newest minutes, not 360 points.
+    expect(facts.newestMinutes).toHaveLength(15);
+    expect(body.length).toBeLessThan(3_000);
+  });
+
+  it("says a service has no samples rather than guessing", async () => {
+    const { requests } = await ask([
+      {
+        content: [toolUse("toolu_1", "get_metrics", { serviceId: WEB.id })],
+        stop: "tool_use",
+      },
+      { content: [text("web isn't running.")], stop: "end_turn" },
+    ]);
+    const body = resultText(toolResults(requests[1])[0]);
+    expect(body).toContain('"minutesWithSamples":0');
+    expect(body).toContain("wasn't running");
   });
 
   it("opens a failed deployment with Lift's diagnosis", async () => {

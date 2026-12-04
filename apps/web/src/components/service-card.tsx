@@ -4,6 +4,7 @@ import type { Service } from "@lift/shared";
 import { BoxIcon, ExternalLinkIcon, GitBranchIcon, RocketIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { CpuSparkline } from "@/components/metrics/cpu-sparkline";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -104,6 +105,7 @@ export function ServiceCard({
                 ? `Last deploy ${timeAgo(latest.createdAt, now)}`
                 : "Never deployed"}
           </span>
+          {service.activeDeploymentId ? <CpuSparkline serviceId={service.id} /> : null}
         </div>
         {canDeploy ? (
           <Button

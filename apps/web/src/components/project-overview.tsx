@@ -2,7 +2,7 @@
 
 import type { ProjectDetail } from "@lift/shared";
 import { isLiftApiError } from "@lift/shared";
-import { PlusIcon, SettingsIcon } from "lucide-react";
+import { GaugeIcon, PlusIcon, SettingsIcon } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ActivityFeed } from "@/components/activity-feed";
@@ -125,8 +125,14 @@ export function ProjectOverview({ projectId }: { projectId: string }) {
             <MissionStat label="Databases">{databases.length}</MissionStat>
             <MissionStat label="Last deploy">{lastDeploy ? timeAgo(lastDeploy) : "—"}</MissionStat>
           </dl>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <AskLiftButton />
+            <Button asChild variant="outline">
+              <Link href={`/p/${projectId}/usage`}>
+                <GaugeIcon aria-hidden="true" />
+                Usage
+              </Link>
+            </Button>
             <Button asChild variant="outline">
               <Link href={`/p/${projectId}/settings`}>
                 <SettingsIcon aria-hidden="true" />

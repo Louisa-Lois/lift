@@ -95,6 +95,9 @@ function setup(
     async reportDatabase() {
       throw new Error("not used here");
     },
+    async reportMetrics() {
+      throw new Error("not used here");
+    },
   } as InternalApi;
   const sink: LogSink = {
     write: (stream, line) => events.push(`${stream}:${line}`),

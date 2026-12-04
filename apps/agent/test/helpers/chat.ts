@@ -1,5 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { ACT_AS_HEADER, type LogEntry } from "@lift/shared";
+import { ACT_AS_HEADER, type LogEntry, type ServiceMetrics } from "@lift/shared";
 import * as fixtures from "@lift/shared/fixtures";
 import { liftApiAs } from "../../src/lift-api";
 import type { ChatCallAnswer, ChatCallRequest, ChatModel, Usage } from "../../src/llm";
@@ -36,7 +36,12 @@ const notFound = (detail: string) =>
  * each request and the user it acted as, so a test can tell what was (and wasn't) read.
  */
 export function fakeApi(
-  options: { buildLog?: LogEntry[]; runtimeLog?: LogEntry[]; file?: string } = {},
+  options: {
+    buildLog?: LogEntry[];
+    runtimeLog?: LogEntry[];
+    file?: string;
+    metrics?: ServiceMetrics;
+  } = {},
 ) {
   const calls: { path: string; actAs: string | null; method: string }[] = [];
   const serviceName = (id: string | undefined) =>
@@ -68,6 +73,10 @@ export function fakeApi(
       if (sub === "variables") return Response.json(fixtures.page(fixtures.variables[name]));
       if (sub === "logs") {
         return Response.json({ data: options.runtimeLog ?? fixtures.runtimeLogs[id] ?? [] });
+      }
+      if (sub === "metrics") {
+        const window = url.searchParams.get("window") ?? "1h";
+        return Response.json(options.metrics ?? { serviceId: id, window, points: [] });
       }
     }
     if (resource === "deployments" && id === OTHER_PROJECT_DEPLOYMENT && !sub) {

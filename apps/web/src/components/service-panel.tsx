@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { RestartServiceButton } from "@/components/deployment-actions";
+import { MetricsTab } from "@/components/metrics/metrics-tab";
 import { LiveDot } from "@/components/orbit/orbit-pieces";
 import { Space } from "@/components/orbit/space";
 import { ServiceDeployments } from "@/components/service-deployments";
@@ -29,13 +30,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { VariablesTab } from "@/components/variables-tab";
 import { timeAgo } from "@/lib/format";
 
-const TABS = ["deployments", "variables", "logs", "settings"] as const;
+const TABS = ["deployments", "variables", "logs", "metrics", "settings"] as const;
 type Tab = (typeof TABS)[number];
 
 /**
  * The service panel (docs/prd/02-frontend.md): a sheet over the project page that keeps the URL in
  * sync (`?service=&tab=`), so it can be shared. Deployments, Variables, Logs (what the running app
- * prints, FE-09) and Settings (autofix); FE-06 brings the canvas under it.
+ * prints, FE-09), Metrics (CPU, memory and network, BE-13) and Settings (autofix); FE-06 brings the
+ * canvas under it.
  */
 export function ServicePanel({ services, canEdit }: { services: Service[]; canEdit: boolean }) {
   const params = useSearchParams();
@@ -68,7 +70,7 @@ export function ServicePanel({ services, canEdit }: { services: Service[]; canEd
       >
         {service ? (
           <>
-            <SheetHeader className="service-sheet-header gap-2 pr-12">
+            <SheetHeader className="service-sheet-header shrink-0 gap-2 pr-12">
               <Space planet={false} />
               <div className="flex flex-wrap items-center gap-3">
                 <span
@@ -137,6 +139,7 @@ export function ServicePanel({ services, canEdit }: { services: Service[]; canEd
                 <TabsTrigger value="deployments">Deployments</TabsTrigger>
                 <TabsTrigger value="variables">Variables</TabsTrigger>
                 <TabsTrigger value="logs">Logs</TabsTrigger>
+                <TabsTrigger value="metrics">Metrics</TabsTrigger>
                 <TabsTrigger value="settings">Settings</TabsTrigger>
               </TabsList>
               <TabsContent value="deployments" className="pebble mt-3 overflow-hidden">
@@ -151,6 +154,9 @@ export function ServicePanel({ services, canEdit }: { services: Service[]; canEd
               </TabsContent>
               <TabsContent value="logs" className="mt-3">
                 <ServiceLogs service={service} />
+              </TabsContent>
+              <TabsContent value="metrics" className="mt-3">
+                <MetricsTab service={service} />
               </TabsContent>
               <TabsContent value="settings" className="mt-3">
                 <ServiceSettingsTab service={service} canEdit={canEdit} />

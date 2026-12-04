@@ -41,6 +41,7 @@ import {
 import * as fixtures from "@lift/shared/fixtures";
 import { HttpResponse, http } from "msw";
 import { committedText } from "./editor-samples";
+import { mockMetrics, mockUsage } from "./metrics";
 
 const api = (path: string) => `${API_BASE_PATH}${path}`;
 const APPS_DOMAIN = "apps.localhost";
@@ -864,6 +865,21 @@ export const handlers = [
       replacement: `// ${body.instruction}\n${body.selection.replace(/\n$/, "")}${ending}`,
       summary: "A mock suggestion: the instruction, added above the code as a comment.",
     });
+  }),
+  // BE-13: made-up but steady metrics for running services, and the week's usage from them.
+  http.get(api("/services/:serviceId/metrics"), ({ params, request }) => {
+    const service = findService(String(params.serviceId));
+    if (!service) return problem(404, "not_found", "Not found", "No service with that ID.");
+    const asked = new URL(request.url).searchParams.get("window");
+    const window = asked === "6h" || asked === "24h" ? asked : "1h";
+    const points = service.activeDeploymentId ? mockMetrics(service.id, window) : [];
+    return HttpResponse.json({ serviceId: service.id, window, points });
+  }),
+  http.get(api("/projects/:projectId/usage"), ({ params }) => {
+    const project = projects.find((candidate) => candidate.id === params.projectId);
+    return project
+      ? HttpResponse.json(mockUsage(project.id, project.services))
+      : problem(404, "not_found", "Not found", "No project with that ID, or you aren't a member.");
   }),
   // BE-12: what the demo's apps printed, and a new request line every two seconds while you watch.
   http.get(api("/services/:serviceId/logs"), ({ params, request }) => {
