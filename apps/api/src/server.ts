@@ -23,6 +23,7 @@ import { cliLoginRoutes } from "./routes/v1/cli-logins";
 import { cspReportRoutes } from "./routes/v1/csp-reports";
 import { databaseRoutes } from "./routes/v1/databases";
 import { deploymentRoutes } from "./routes/v1/deployments";
+import { domainRoutes } from "./routes/v1/domains";
 import { editorRoutes } from "./routes/v1/editor";
 import { editorSuggestionRoutes } from "./routes/v1/editor-suggestions";
 import { eventRoutes } from "./routes/v1/events";
@@ -40,6 +41,7 @@ import { webhookRoutes } from "./routes/v1/webhooks";
 import { createAgentClient } from "./services/agent-client";
 import { createCollabClient } from "./services/collab-client";
 import { createSecretBox } from "./services/crypto";
+import { type DnsResolver, publicDnsResolver } from "./services/domains";
 import { createGithub } from "./services/github";
 
 export interface ServerOptions {
@@ -55,6 +57,8 @@ export interface ServerOptions {
   queuePrefix?: string;
   /** How long an event stream may stay quiet before a heartbeat; tests shorten it. */
   sseHeartbeatMs?: number;
+  /** The DNS lookups that verify custom domains; tests answer them. */
+  dns?: DnsResolver;
 }
 
 /**
@@ -117,6 +121,11 @@ export function buildServer(env: Env, options: ServerOptions = {}) {
     publicUrl,
   });
   app.register(deploymentRoutes, { prefix: API_BASE_PATH, github, secretBox, publicUrl });
+  app.register(domainRoutes, {
+    prefix: API_BASE_PATH,
+    appsDomain: env.APPS_DOMAIN,
+    dns: options.dns ?? publicDnsResolver(),
+  });
   app.register(variableRoutes, { prefix: API_BASE_PATH, secretBox });
   app.register(memberRoutes, { prefix: API_BASE_PATH });
   app.register(editorRoutes, {

@@ -14,6 +14,7 @@ export const queryKeys = {
   /** Under `variables`, so invalidating a service's variables refetches these too. */
   revealedVariables: (serviceId: string) => ["variables", serviceId, "revealed"] as const,
   databases: (projectId: string) => ["databases", projectId] as const,
+  domains: (serviceId: string) => ["domains", serviceId] as const,
   usage: (projectId: string) => ["usage", projectId] as const,
   tokens: ["tokens"] as const,
   members: (projectId: string) => ["members", projectId] as const,

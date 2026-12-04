@@ -7,12 +7,14 @@ import {
   appUrl,
   type ChatToolCall,
   CreateDatabaseBody,
+  CreateDomainBody,
   CreatePlanBody,
   CreateProjectBody,
   CreateServiceBody,
   CreateTokenBody,
   type Deployment,
   type DeploymentDetail,
+  type Domain,
   EDITOR_LIMITS,
   EditorCommitBody,
   EditorDiscardBody,
@@ -281,7 +283,46 @@ function askLiftScript() {
   return { tools, text };
 }
 
+/** Domains with mocks on: the demo's generated ones, and any added, in memory. */
+const domains: Domain[] = [...fixtures.domains];
+
 export const handlers = [
+  http.get(api("/services/:serviceId/domains"), ({ params }) =>
+    HttpResponse.json({
+      data: domains.filter((domain) => domain.serviceId === params.serviceId),
+      nextCursor: null,
+    }),
+  ),
+  http.post(api("/services/:serviceId/domains"), async ({ params, request }) => {
+    const body = CreateDomainBody.parse(await request.json());
+    if (domains.some((domain) => domain.hostname === body.hostname)) {
+      return problem(409, "conflict", "Conflict", `${body.hostname} is already in use on Lift.`);
+    }
+    const domain: Domain = {
+      id: newId("dom"),
+      serviceId: String(params.serviceId) as Domain["serviceId"],
+      hostname: body.hostname,
+      kind: "custom",
+      status: "pending",
+      verifiedAt: null,
+      createdAt: new Date().toISOString(),
+    };
+    domains.push(domain);
+    return HttpResponse.json(domain, { status: 201 });
+  }),
+  http.post(api("/domains/:domainId/verify"), ({ params }) => {
+    const domain = domains.find((candidate) => candidate.id === params.domainId);
+    if (!domain) return problem(404, "not_found", "Not found", "No such domain.");
+    domain.status = "active";
+    domain.verifiedAt = new Date().toISOString();
+    return HttpResponse.json(domain);
+  }),
+  http.delete(api("/domains/:domainId"), ({ params }) => {
+    const index = domains.findIndex((candidate) => candidate.id === params.domainId);
+    if (index === -1) return problem(404, "not_found", "Not found", "No such domain.");
+    domains.splice(index, 1);
+    return new HttpResponse(null, { status: 204 });
+  }),
   http.get(api("/projects/:projectId/agent/messages"), () =>
     HttpResponse.json({ sessionId: askLift.sessionId, messages: askLift.messages.slice(-20) }),
   ),

@@ -2,6 +2,7 @@ import {
   API_BASE_PATH,
   DatabaseId,
   DeploymentId,
+  DomainId,
   ProjectId,
   type ProjectRole,
   ServiceId,
@@ -13,6 +14,7 @@ import { problem } from "../lib/problem";
 import { accessProject } from "../services/access";
 import { accessDatabase } from "../services/databases";
 import { accessDeployment } from "../services/deployments";
+import { accessDomain } from "../services/domains";
 import { accessService } from "../services/services";
 import { scopeCovers } from "../services/tokens";
 import { requireUser } from "./auth";
@@ -81,6 +83,8 @@ async function requireRole(
     await accessDeployment(db, ids.deploymentId as string, userId, needed);
   } else if (DatabaseId.safeParse(ids.databaseId).success) {
     await accessDatabase(db, ids.databaseId as string, userId, needed);
+  } else if (DomainId.safeParse(ids.domainId).success) {
+    await accessDomain(db, ids.domainId as string, userId, needed);
   }
 }
 

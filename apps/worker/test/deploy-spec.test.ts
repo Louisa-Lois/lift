@@ -50,6 +50,33 @@ describe("a deployment's Traefik labels", () => {
     );
   });
 
+  it("give custom domains a router of their own, with a certificate each from the `custom` resolver", () => {
+    const labels = deploymentLabels(
+      {
+        ...job,
+        hostnames: ["web-demo-shop.apps.trylift.dev", "shop.example.com", "www.example.com"],
+      },
+      "apps.trylift.dev",
+    );
+    // The generated hostname keeps its router, served by the wildcard: no resolver.
+    expect(labels[`${router}.rule`]).toBe("Host(`web-demo-shop.apps.trylift.dev`)");
+    expect(labels).not.toHaveProperty(`${router}.tls.certresolver`);
+    expect(labels).toMatchObject({
+      [`${router}-custom.rule`]: "Host(`shop.example.com`) || Host(`www.example.com`)",
+      [`${router}-custom.entrypoints`]: "websecure",
+      [`${router}-custom.tls`]: "true",
+      [`${router}-custom.tls.certresolver`]: "custom",
+      // The same load balancer and retries as the generated hostname.
+      [`${router}-custom.service`]: `svc-${job.serviceId}`,
+      [`${router}-custom.middlewares`]: "retry-dep_aaaaaaaaaaaaaaaaaa1b2c3d",
+    });
+  });
+
+  it("add no custom router for a service with only its generated hostname", () => {
+    const labels = deploymentLabels(job, "apps.trylift.dev");
+    expect(Object.keys(labels).some((key) => key.includes("-custom."))).toBe(false);
+  });
+
   it("name the container after the service and the deployment", () => {
     expect(containerName("web", job.deploymentId)).toBe("lift-web-1b2c3d");
   });
