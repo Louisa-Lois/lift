@@ -1,0 +1,1666 @@
+{
+  "startedAt": "2026-12-04T03:52:32.030Z",
+  "mode": "healthy-plan-only",
+  "apiUrl": "http://localhost:3000/api/v1",
+  "counts": {
+    "healthyCases": 20,
+    "scored": 20,
+    "errors": 0,
+    "exactMatches": 16,
+    "planAccuracy": 0.8
+  },
+  "results": [
+    {
+      "id": "astro-static-astroplate-01",
+      "repo": "zeon-studio/astroplate",
+      "ref": "501646d0fede2471105ef0cf3c2a154cbb814c4a",
+      "status": "scored",
+      "dimensions": {
+        "serviceCount": {
+          "passed": true,
+          "expected": 1,
+          "actual": 1
+        },
+        "serviceType": {
+          "passed": true,
+          "expected": "static",
+          "actual": "static"
+        },
+        "databases": {
+          "passed": true,
+          "expected": [],
+          "actual": []
+        },
+        "requiredVariables": {
+          "passed": true,
+          "expected": [],
+          "actual": []
+        },
+        "startCommand": {
+          "passed": true,
+          "expected": null,
+          "actual": null
+        }
+      },
+      "score": {
+        "correct": 5,
+        "total": 5,
+        "passed": true
+      },
+      "plan": {
+        "repo": {
+          "owner": "zeon-studio",
+          "name": "astroplate",
+          "branch": "main",
+          "commitSha": "501646d0fede2471105ef0cf3c2a154cbb814c4a"
+        },
+        "framework": "Astro",
+        "confidence": "high",
+        "services": [
+          {
+            "type": "static",
+            "port": 3000,
+            "startCommand": null
+          }
+        ],
+        "databases": [],
+        "variables": []
+      }
+    },
+    {
+      "id": "astro-static-blog-01",
+      "repo": "withastro/blog-tutorial-demo",
+      "ref": "b3e12cc12d3292eff8c1237fb14f9b93f31ec33e",
+      "status": "scored",
+      "dimensions": {
+        "serviceCount": {
+          "passed": true,
+          "expected": 1,
+          "actual": 1
+        },
+        "serviceType": {
+          "passed": true,
+          "expected": "static",
+          "actual": "static"
+        },
+        "databases": {
+          "passed": true,
+          "expected": [],
+          "actual": []
+        },
+        "requiredVariables": {
+          "passed": true,
+          "expected": [],
+          "actual": []
+        },
+        "startCommand": {
+          "passed": true,
+          "expected": null,
+          "actual": null
+        }
+      },
+      "score": {
+        "correct": 5,
+        "total": 5,
+        "passed": true
+      },
+      "plan": {
+        "repo": {
+          "owner": "withastro",
+          "name": "blog-tutorial-demo",
+          "branch": "complete",
+          "commitSha": "b3e12cc12d3292eff8c1237fb14f9b93f31ec33e"
+        },
+        "framework": "Astro",
+        "confidence": "high",
+        "services": [
+          {
+            "type": "static",
+            "port": 3000,
+            "startCommand": null
+          }
+        ],
+        "databases": [],
+        "variables": []
+      }
+    },
+    {
+      "id": "django-no-db-egorsmkv-01",
+      "repo": "egorsmkv/simple-django-login-and-register",
+      "ref": "a7a9b1a60257468c2a3172960a2ee87d92c88868",
+      "status": "scored",
+      "dimensions": {
+        "serviceCount": {
+          "passed": true,
+          "expected": 1,
+          "actual": 1
+        },
+        "serviceType": {
+          "passed": true,
+          "expected": "web",
+          "actual": "web"
+        },
+        "databases": {
+          "passed": true,
+          "expected": [],
+          "actual": []
+        },
+        "requiredVariables": {
+          "passed": true,
+          "expected": [],
+          "actual": []
+        },
+        "port": {
+          "passed": true,
+          "expected": 8000,
+          "actual": 8000
+        },
+        "startCommand": {
+          "passed": true,
+          "expected": "python source/manage.py runserver 0.0.0.0:8000",
+          "actual": "python source/manage.py runserver 0.0.0.0:8000"
+        }
+      },
+      "score": {
+        "correct": 6,
+        "total": 6,
+        "passed": true
+      },
+      "plan": {
+        "repo": {
+          "owner": "egorsmkv",
+          "name": "simple-django-login-and-register",
+          "branch": "master",
+          "commitSha": "a7a9b1a60257468c2a3172960a2ee87d92c88868"
+        },
+        "framework": "Django",
+        "confidence": "low",
+        "services": [
+          {
+            "type": "web",
+            "port": 8000,
+            "startCommand": "python source/manage.py runserver 0.0.0.0:8000"
+          }
+        ],
+        "databases": [],
+        "variables": []
+      }
+    },
+    {
+      "id": "django-postgres-fasouto-01",
+      "repo": "fasouto/django-starter-template",
+      "ref": "08843d54ea14bf664ea3c222402e8e61116a87cd",
+      "status": "scored",
+      "dimensions": {
+        "serviceCount": {
+          "passed": true,
+          "expected": 1,
+          "actual": 1
+        },
+        "serviceType": {
+          "passed": true,
+          "expected": "web",
+          "actual": "web"
+        },
+        "databases": {
+          "passed": true,
+          "expected": [
+            "postgres"
+          ],
+          "actual": [
+            "postgres"
+          ]
+        },
+        "requiredVariables": {
+          "passed": false,
+          "expected": [
+            "DATABASE_URL",
+            "SECRET_KEY",
+            "ALLOWED_HOSTS"
+          ],
+          "actual": [
+            "DATABASE_URL",
+            "SECRET_KEY"
+          ]
+        },
+        "port": {
+          "passed": true,
+          "expected": 8000,
+          "actual": 8000
+        },
+        "startCommand": {
+          "passed": true,
+          "expected": null,
+          "actual": null
+        }
+      },
+      "score": {
+        "correct": 5,
+        "total": 6,
+        "passed": false
+      },
+      "plan": {
+        "repo": {
+          "owner": "fasouto",
+          "name": "django-starter-template",
+          "branch": "master",
+          "commitSha": "08843d54ea14bf664ea3c222402e8e61116a87cd"
+        },
+        "framework": "Django",
+        "confidence": "medium",
+        "services": [
+          {
+            "type": "web",
+            "port": 8000,
+            "startCommand": null
+          }
+        ],
+        "databases": [
+          {
+            "type": "postgres"
+          }
+        ],
+        "variables": [
+          {
+            "key": "SECRET_KEY",
+            "required": true,
+            "source": "generated"
+          },
+          {
+            "key": "DATABASE_URL",
+            "required": true,
+            "source": "database"
+          },
+          {
+            "key": "DJANGO_SETTINGS_MODULE",
+            "required": false,
+            "source": "default"
+          },
+          {
+            "key": "ALLOWED_HOSTS",
+            "required": false,
+            "source": "user"
+          },
+          {
+            "key": "CSRF_TRUSTED_ORIGINS",
+            "required": false,
+            "source": "user"
+          }
+        ]
+      }
+    },
+    {
+      "id": "dockerfile-static-01",
+      "repo": "SayedAtwh/deploy-simple-website-use-nginx",
+      "ref": "5a6470411b0798c0ed694929e35ba647836009e2",
+      "status": "scored",
+      "dimensions": {
+        "serviceCount": {
+          "passed": true,
+          "expected": 1,
+          "actual": 1
+        },
+        "serviceType": {
+          "passed": true,
+          "expected": "static",
+          "actual": "static"
+        },
+        "databases": {
+          "passed": true,
+          "expected": [],
+          "actual": []
+        },
+        "requiredVariables": {
+          "passed": true,
+          "expected": [],
+          "actual": []
+        },
+        "startCommand": {
+          "passed": true,
+          "expected": null,
+          "actual": null
+        }
+      },
+      "score": {
+        "correct": 5,
+        "total": 5,
+        "passed": true
+      },
+      "plan": {
+        "repo": {
+          "owner": "SayedAtwh",
+          "name": "deploy-simple-website-use-nginx",
+          "branch": "main",
+          "commitSha": "5a6470411b0798c0ed694929e35ba647836009e2"
+        },
+        "framework": null,
+        "confidence": "medium",
+        "services": [
+          {
+            "type": "static",
+            "port": 8080,
+            "startCommand": null
+          }
+        ],
+        "databases": [],
+        "variables": []
+      }
+    },
+    {
+      "id": "express-no-db-01",
+      "repo": "peterthordimitra/express-demo",
+      "ref": "f7b84e6be449831352c565b309bc947255a8adf7",
+      "status": "scored",
+      "dimensions": {
+        "serviceCount": {
+          "passed": true,
+          "expected": 1,
+          "actual": 1
+        },
+        "serviceType": {
+          "passed": true,
+          "expected": "web",
+          "actual": "web"
+        },
+        "databases": {
+          "passed": true,
+          "expected": [],
+          "actual": []
+        },
+        "requiredVariables": {
+          "passed": true,
+          "expected": [],
+          "actual": []
+        },
+        "port": {
+          "passed": true,
+          "expected": 3000,
+          "actual": 3000
+        },
+        "startCommand": {
+          "passed": true,
+          "expected": "node server.js",
+          "actual": "node server.js"
+        }
+      },
+      "score": {
+        "correct": 6,
+        "total": 6,
+        "passed": true
+      },
+      "plan": {
+        "repo": {
+          "owner": "peterthordimitra",
+          "name": "express-demo",
+          "branch": "main",
+          "commitSha": "f7b84e6be449831352c565b309bc947255a8adf7"
+        },
+        "framework": "Express",
+        "confidence": "high",
+        "services": [
+          {
+            "type": "web",
+            "port": 3000,
+            "startCommand": "node server.js"
+          }
+        ],
+        "databases": [],
+        "variables": []
+      }
+    },
+    {
+      "id": "express-postgres-01",
+      "repo": "bryanware/render-todo-app",
+      "ref": "ca047ca7088ffd545251f39d2b67b557a2a9dd1c",
+      "status": "scored",
+      "dimensions": {
+        "serviceCount": {
+          "passed": true,
+          "expected": 1,
+          "actual": 1
+        },
+        "serviceType": {
+          "passed": true,
+          "expected": "web",
+          "actual": "web"
+        },
+        "databases": {
+          "passed": true,
+          "expected": [
+            "postgres"
+          ],
+          "actual": [
+            "postgres"
+          ]
+        },
+        "requiredVariables": {
+          "passed": true,
+          "expected": [
+            "DATABASE_URL"
+          ],
+          "actual": [
+            "DATABASE_URL"
+          ]
+        },
+        "port": {
+          "passed": true,
+          "expected": 3000,
+          "actual": 3000
+        },
+        "startCommand": {
+          "passed": true,
+          "expected": null,
+          "actual": null
+        }
+      },
+      "score": {
+        "correct": 6,
+        "total": 6,
+        "passed": true
+      },
+      "plan": {
+        "repo": {
+          "owner": "bryanware",
+          "name": "render-todo-app",
+          "branch": "main",
+          "commitSha": "ca047ca7088ffd545251f39d2b67b557a2a9dd1c"
+        },
+        "framework": "Express",
+        "confidence": "high",
+        "services": [
+          {
+            "type": "web",
+            "port": 3000,
+            "startCommand": null
+          }
+        ],
+        "databases": [
+          {
+            "type": "postgres"
+          }
+        ],
+        "variables": [
+          {
+            "key": "DATABASE_URL",
+            "required": true,
+            "source": "database"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fastapi-postgres-01",
+      "repo": "justyn-clark/fastapi-sqlalchemy-starter",
+      "ref": "fe9616bc6ea6cac68c7cd226ce36a8932c4fe8d8",
+      "status": "scored",
+      "dimensions": {
+        "serviceCount": {
+          "passed": true,
+          "expected": 1,
+          "actual": 1
+        },
+        "serviceType": {
+          "passed": true,
+          "expected": "web",
+          "actual": "web"
+        },
+        "databases": {
+          "passed": true,
+          "expected": [
+            "postgres"
+          ],
+          "actual": [
+            "postgres"
+          ]
+        },
+        "requiredVariables": {
+          "passed": true,
+          "expected": [
+            "DATABASE_URL"
+          ],
+          "actual": [
+            "DATABASE_URL"
+          ]
+        },
+        "port": {
+          "passed": true,
+          "expected": 8000,
+          "actual": 8000
+        },
+        "startCommand": {
+          "passed": true,
+          "expected": "uvicorn app.main:app --host 0.0.0.0 --port 8000",
+          "actual": "uvicorn app.main:app --host 0.0.0.0 --port 8000"
+        }
+      },
+      "score": {
+        "correct": 6,
+        "total": 6,
+        "passed": true
+      },
+      "plan": {
+        "repo": {
+          "owner": "justyn-clark",
+          "name": "fastapi-sqlalchemy-starter",
+          "branch": "main",
+          "commitSha": "fe9616bc6ea6cac68c7cd226ce36a8932c4fe8d8"
+        },
+        "framework": "FastAPI",
+        "confidence": "medium",
+        "services": [
+          {
+            "type": "web",
+            "port": 8000,
+            "startCommand": "uvicorn app.main:app --host 0.0.0.0 --port 8000"
+          }
+        ],
+        "databases": [
+          {
+            "type": "postgres"
+          }
+        ],
+        "variables": [
+          {
+            "key": "DATABASE_URL",
+            "required": true,
+            "source": "database"
+          },
+          {
+            "key": "SECRET_KEY",
+            "required": false,
+            "source": "generated"
+          },
+          {
+            "key": "ACCESS_TOKEN_EXPIRE_MINUTES",
+            "required": false,
+            "source": "user"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fastapi-sqlite-01",
+      "repo": "iammikek/fastAPI-101",
+      "ref": "225e16335bbb68fe425eec8595fa56113fded432",
+      "status": "scored",
+      "dimensions": {
+        "serviceCount": {
+          "passed": true,
+          "expected": 1,
+          "actual": 1
+        },
+        "serviceType": {
+          "passed": true,
+          "expected": "web",
+          "actual": "web"
+        },
+        "databases": {
+          "passed": true,
+          "expected": [],
+          "actual": []
+        },
+        "requiredVariables": {
+          "passed": true,
+          "expected": [
+            "JWT_SECRET"
+          ],
+          "actual": [
+            "JWT_SECRET"
+          ]
+        },
+        "port": {
+          "passed": true,
+          "expected": 8000,
+          "actual": 8000
+        },
+        "startCommand": {
+          "passed": false,
+          "expected": null,
+          "actual": "sh -c \"alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port 8000\""
+        }
+      },
+      "score": {
+        "correct": 5,
+        "total": 6,
+        "passed": false
+      },
+      "plan": {
+        "repo": {
+          "owner": "iammikek",
+          "name": "fastAPI-101",
+          "branch": "main",
+          "commitSha": "225e16335bbb68fe425eec8595fa56113fded432"
+        },
+        "framework": "FastAPI",
+        "confidence": "medium",
+        "services": [
+          {
+            "type": "web",
+            "port": 8000,
+            "startCommand": "sh -c \"alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port 8000\""
+          }
+        ],
+        "databases": [],
+        "variables": [
+          {
+            "key": "DATABASE_URL",
+            "required": false,
+            "source": "user"
+          },
+          {
+            "key": "API_KEY",
+            "required": false,
+            "source": "generated"
+          },
+          {
+            "key": "JWT_SECRET",
+            "required": true,
+            "source": "generated"
+          },
+          {
+            "key": "JWT_ALGORITHM",
+            "required": false,
+            "source": "default"
+          },
+          {
+            "key": "JWT_EXPIRE_MINUTES",
+            "required": false,
+            "source": "default"
+          },
+          {
+            "key": "LOG_LEVEL",
+            "required": false,
+            "source": "default"
+          },
+          {
+            "key": "CORS_ORIGINS",
+            "required": false,
+            "source": "user"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fastify-no-db-01",
+      "repo": "smartiniOnGitHub/fastify-example",
+      "ref": "174857c54db974b72ea70bba057b94ddb7e37d77",
+      "status": "scored",
+      "dimensions": {
+        "serviceCount": {
+          "passed": true,
+          "expected": 1,
+          "actual": 1
+        },
+        "serviceType": {
+          "passed": true,
+          "expected": "web",
+          "actual": "web"
+        },
+        "databases": {
+          "passed": true,
+          "expected": [],
+          "actual": []
+        },
+        "requiredVariables": {
+          "passed": true,
+          "expected": [],
+          "actual": []
+        },
+        "port": {
+          "passed": true,
+          "expected": 8000,
+          "actual": 8000
+        },
+        "startCommand": {
+          "passed": true,
+          "expected": null,
+          "actual": null
+        }
+      },
+      "score": {
+        "correct": 6,
+        "total": 6,
+        "passed": true
+      },
+      "plan": {
+        "repo": {
+          "owner": "smartiniOnGitHub",
+          "name": "fastify-example",
+          "branch": "master",
+          "commitSha": "174857c54db974b72ea70bba057b94ddb7e37d77"
+        },
+        "framework": "Fastify",
+        "confidence": "medium",
+        "services": [
+          {
+            "type": "web",
+            "port": 8000,
+            "startCommand": null
+          }
+        ],
+        "databases": [],
+        "variables": [
+          {
+            "key": "HTTP_PORT",
+            "required": false,
+            "source": "default"
+          },
+          {
+            "key": "HTTP_ADDRESS",
+            "required": false,
+            "source": "default"
+          },
+          {
+            "key": "WEBHOOK_SECRET_KEY",
+            "required": false,
+            "source": "generated"
+          },
+          {
+            "key": "FEATURE_CLOUDEVENTS_DISABLE",
+            "required": false,
+            "source": "default"
+          },
+          {
+            "key": "FEATURE_NATS_DISABLE",
+            "required": false,
+            "source": "default"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fastify-postgres-01",
+      "repo": "Raffiskender/fastify-auth-boilerplate",
+      "ref": "ee37ce11f22c86f90576007a3c7127f16f2c2457",
+      "status": "scored",
+      "dimensions": {
+        "serviceCount": {
+          "passed": true,
+          "expected": 1,
+          "actual": 1
+        },
+        "serviceType": {
+          "passed": true,
+          "expected": "web",
+          "actual": "web"
+        },
+        "databases": {
+          "passed": true,
+          "expected": [
+            "postgres"
+          ],
+          "actual": [
+            "postgres"
+          ]
+        },
+        "requiredVariables": {
+          "passed": true,
+          "expected": [
+            "DATABASE_URL",
+            "SMTP_HOST",
+            "SMTP_PORT",
+            "SMTP_USER",
+            "SMTP_PASS",
+            "MAIL_FROM",
+            "APP_URL",
+            "FRONT_URL",
+            "JWT_SECRET"
+          ],
+          "actual": [
+            "APP_URL",
+            "DATABASE_URL",
+            "FRONT_URL",
+            "JWT_SECRET",
+            "MAIL_FROM",
+            "SMTP_HOST",
+            "SMTP_PASS",
+            "SMTP_PORT",
+            "SMTP_USER"
+          ]
+        },
+        "port": {
+          "passed": true,
+          "expected": 1234,
+          "actual": 1234
+        },
+        "startCommand": {
+          "passed": true,
+          "expected": null,
+          "actual": null
+        }
+      },
+      "score": {
+        "correct": 6,
+        "total": 6,
+        "passed": true
+      },
+      "plan": {
+        "repo": {
+          "owner": "Raffiskender",
+          "name": "fastify-auth-boilerplate",
+          "branch": "main",
+          "commitSha": "ee37ce11f22c86f90576007a3c7127f16f2c2457"
+        },
+        "framework": "Fastify",
+        "confidence": "medium",
+        "services": [
+          {
+            "type": "web",
+            "port": 1234,
+            "startCommand": null
+          }
+        ],
+        "databases": [
+          {
+            "type": "postgres"
+          }
+        ],
+        "variables": [
+          {
+            "key": "DATABASE_URL",
+            "required": true,
+            "source": "database"
+          },
+          {
+            "key": "JWT_SECRET",
+            "required": true,
+            "source": "generated"
+          },
+          {
+            "key": "SMTP_HOST",
+            "required": true,
+            "source": "user"
+          },
+          {
+            "key": "SMTP_PORT",
+            "required": true,
+            "source": "user"
+          },
+          {
+            "key": "SMTP_USER",
+            "required": true,
+            "source": "user"
+          },
+          {
+            "key": "SMTP_PASS",
+            "required": true,
+            "source": "user"
+          },
+          {
+            "key": "MAIL_FROM",
+            "required": true,
+            "source": "user"
+          },
+          {
+            "key": "APP_URL",
+            "required": true,
+            "source": "user"
+          },
+          {
+            "key": "FRONT_URL",
+            "required": true,
+            "source": "user"
+          }
+        ]
+      }
+    },
+    {
+      "id": "flask-sqlite-alisezer-01",
+      "repo": "alisezer/flask-template",
+      "ref": "387d3ee006eee71d714861cb08bf5cb7b2ca4a80",
+      "status": "scored",
+      "dimensions": {
+        "serviceCount": {
+          "passed": true,
+          "expected": 1,
+          "actual": 1
+        },
+        "serviceType": {
+          "passed": true,
+          "expected": "web",
+          "actual": "web"
+        },
+        "databases": {
+          "passed": false,
+          "expected": [],
+          "actual": [
+            "postgres"
+          ]
+        },
+        "requiredVariables": {
+          "passed": true,
+          "expected": [
+            "SECRET_KEY"
+          ],
+          "actual": [
+            "APP_ENV",
+            "DATABASE_URL",
+            "SECRET_KEY"
+          ]
+        },
+        "port": {
+          "passed": true,
+          "expected": 8000,
+          "actual": 8000
+        },
+        "startCommand": {
+          "passed": false,
+          "expected": "flask deploy && gunicorn --config docker/gunicorn.conf.py 'app:create_app()'",
+          "actual": "gunicorn --config gunicorn.conf.py \"app:create_app()\""
+        }
+      },
+      "score": {
+        "correct": 4,
+        "total": 6,
+        "passed": false
+      },
+      "plan": {
+        "repo": {
+          "owner": "alisezer",
+          "name": "flask-template",
+          "branch": "master",
+          "commitSha": "387d3ee006eee71d714861cb08bf5cb7b2ca4a80"
+        },
+        "framework": "Flask",
+        "confidence": "medium",
+        "services": [
+          {
+            "type": "web",
+            "port": 8000,
+            "startCommand": "gunicorn --config gunicorn.conf.py \"app:create_app()\""
+          }
+        ],
+        "databases": [
+          {
+            "type": "postgres"
+          }
+        ],
+        "variables": [
+          {
+            "key": "DATABASE_URL",
+            "required": true,
+            "source": "database"
+          },
+          {
+            "key": "SECRET_KEY",
+            "required": true,
+            "source": "generated"
+          },
+          {
+            "key": "APP_ENV",
+            "required": true,
+            "source": "default"
+          },
+          {
+            "key": "LOG_LEVEL",
+            "required": false,
+            "source": "default"
+          }
+        ]
+      }
+    },
+    {
+      "id": "flask-sqlite-waimea-01",
+      "repo": "waimea-dt/flask-starter",
+      "ref": "32254eebee9ee26b21b605d9564564fdbb9cc59d",
+      "status": "scored",
+      "dimensions": {
+        "serviceCount": {
+          "passed": true,
+          "expected": 1,
+          "actual": 1
+        },
+        "serviceType": {
+          "passed": true,
+          "expected": "web",
+          "actual": "web"
+        },
+        "databases": {
+          "passed": true,
+          "expected": [],
+          "actual": []
+        },
+        "requiredVariables": {
+          "passed": true,
+          "expected": [
+            "FLASK_SECRET_KEY"
+          ],
+          "actual": [
+            "FLASK_SECRET_KEY"
+          ]
+        },
+        "port": {
+          "passed": true,
+          "expected": 5000,
+          "actual": 5000
+        },
+        "startCommand": {
+          "passed": false,
+          "expected": "flask run --host 0.0.0.0",
+          "actual": "flask run --host 0.0.0.0 --port 5000"
+        }
+      },
+      "score": {
+        "correct": 5,
+        "total": 6,
+        "passed": false
+      },
+      "plan": {
+        "repo": {
+          "owner": "waimea-dt",
+          "name": "flask-starter",
+          "branch": "main",
+          "commitSha": "32254eebee9ee26b21b605d9564564fdbb9cc59d"
+        },
+        "framework": "Flask",
+        "confidence": "medium",
+        "services": [
+          {
+            "type": "web",
+            "port": 5000,
+            "startCommand": "flask run --host 0.0.0.0 --port 5000"
+          }
+        ],
+        "databases": [],
+        "variables": [
+          {
+            "key": "FLASK_SECRET_KEY",
+            "required": true,
+            "source": "generated"
+          },
+          {
+            "key": "DEFAULT_TIMEZONE",
+            "required": false,
+            "source": "default"
+          },
+          {
+            "key": "LOCAL_DB_PATH",
+            "required": false,
+            "source": "default"
+          }
+        ]
+      }
+    },
+    {
+      "id": "go-net-http-postgres-01",
+      "repo": "gultekinmakif/go-http-server",
+      "ref": "e1be1c34893fc19927197f3189c0227275e8f6a3",
+      "status": "scored",
+      "dimensions": {
+        "serviceCount": {
+          "passed": true,
+          "expected": 1,
+          "actual": 1
+        },
+        "serviceType": {
+          "passed": true,
+          "expected": "web",
+          "actual": "web"
+        },
+        "databases": {
+          "passed": true,
+          "expected": [
+            "postgres"
+          ],
+          "actual": [
+            "postgres"
+          ]
+        },
+        "requiredVariables": {
+          "passed": true,
+          "expected": [
+            "DATABASE_URL"
+          ],
+          "actual": [
+            "DATABASE_URL"
+          ]
+        },
+        "port": {
+          "passed": true,
+          "expected": 3000,
+          "actual": 3000
+        },
+        "startCommand": {
+          "passed": true,
+          "expected": null,
+          "actual": null
+        }
+      },
+      "score": {
+        "correct": 6,
+        "total": 6,
+        "passed": true
+      },
+      "plan": {
+        "repo": {
+          "owner": "gultekinmakif",
+          "name": "go-http-server",
+          "branch": "main",
+          "commitSha": "e1be1c34893fc19927197f3189c0227275e8f6a3"
+        },
+        "framework": "Go net/http",
+        "confidence": "medium",
+        "services": [
+          {
+            "type": "web",
+            "port": 3000,
+            "startCommand": null
+          }
+        ],
+        "databases": [
+          {
+            "type": "postgres"
+          }
+        ],
+        "variables": [
+          {
+            "key": "DATABASE_URL",
+            "required": true,
+            "source": "database"
+          },
+          {
+            "key": "ENV",
+            "required": false,
+            "source": "default"
+          },
+          {
+            "key": "LOG_LEVEL",
+            "required": false,
+            "source": "default"
+          },
+          {
+            "key": "SHUTDOWN_TIMEOUT",
+            "required": false,
+            "source": "default"
+          }
+        ]
+      }
+    },
+    {
+      "id": "next-no-db-naman-01",
+      "repo": "namanbarkiya/minimal-next-portfolio",
+      "ref": "263950f499005cacf20ffc4812fd2dc563a611de",
+      "status": "scored",
+      "dimensions": {
+        "serviceCount": {
+          "passed": true,
+          "expected": 1,
+          "actual": 1
+        },
+        "serviceType": {
+          "passed": true,
+          "expected": "web",
+          "actual": "web"
+        },
+        "databases": {
+          "passed": true,
+          "expected": [],
+          "actual": []
+        },
+        "requiredVariables": {
+          "passed": true,
+          "expected": [],
+          "actual": []
+        },
+        "port": {
+          "passed": true,
+          "expected": 3000,
+          "actual": 3000
+        },
+        "startCommand": {
+          "passed": true,
+          "expected": null,
+          "actual": null
+        }
+      },
+      "score": {
+        "correct": 6,
+        "total": 6,
+        "passed": true
+      },
+      "plan": {
+        "repo": {
+          "owner": "namanbarkiya",
+          "name": "minimal-next-portfolio",
+          "branch": "master",
+          "commitSha": "263950f499005cacf20ffc4812fd2dc563a611de"
+        },
+        "framework": "Next.js",
+        "confidence": "medium",
+        "services": [
+          {
+            "type": "web",
+            "port": 3000,
+            "startCommand": null
+          }
+        ],
+        "databases": [],
+        "variables": []
+      }
+    },
+    {
+      "id": "next-no-db-notahmed-01",
+      "repo": "notahmedwael/nextjs-portfolio",
+      "ref": "abc44de14e723e38e886c3ae41e6926c905f33a9",
+      "status": "scored",
+      "dimensions": {
+        "serviceCount": {
+          "passed": true,
+          "expected": 1,
+          "actual": 1
+        },
+        "serviceType": {
+          "passed": true,
+          "expected": "web",
+          "actual": "web"
+        },
+        "databases": {
+          "passed": true,
+          "expected": [],
+          "actual": []
+        },
+        "requiredVariables": {
+          "passed": true,
+          "expected": [],
+          "actual": []
+        },
+        "port": {
+          "passed": true,
+          "expected": 3000,
+          "actual": 3000
+        },
+        "startCommand": {
+          "passed": true,
+          "expected": null,
+          "actual": null
+        }
+      },
+      "score": {
+        "correct": 6,
+        "total": 6,
+        "passed": true
+      },
+      "plan": {
+        "repo": {
+          "owner": "notahmedwael",
+          "name": "nextjs-portfolio",
+          "branch": "main",
+          "commitSha": "abc44de14e723e38e886c3ae41e6926c905f33a9"
+        },
+        "framework": "Next.js",
+        "confidence": "high",
+        "services": [
+          {
+            "type": "web",
+            "port": 3000,
+            "startCommand": null
+          }
+        ],
+        "databases": [],
+        "variables": []
+      }
+    },
+    {
+      "id": "next-postgres-mabsrencode-01",
+      "repo": "Mabsrencode/nextjs-boilerplate-postgresql",
+      "ref": "4caa75a7b0559ae767448d39e54255e4017767ab",
+      "status": "scored",
+      "dimensions": {
+        "serviceCount": {
+          "passed": true,
+          "expected": 1,
+          "actual": 1
+        },
+        "serviceType": {
+          "passed": true,
+          "expected": "web",
+          "actual": "web"
+        },
+        "databases": {
+          "passed": true,
+          "expected": [
+            "postgres"
+          ],
+          "actual": [
+            "postgres"
+          ]
+        },
+        "requiredVariables": {
+          "passed": true,
+          "expected": [
+            "DATABASE_URL",
+            "BETTER_AUTH_SECRET",
+            "BETTER_AUTH_URL",
+            "NEXT_PUBLIC_APP_URL"
+          ],
+          "actual": [
+            "BETTER_AUTH_SECRET",
+            "BETTER_AUTH_URL",
+            "DATABASE_URL",
+            "NEXT_PUBLIC_APP_URL"
+          ]
+        },
+        "port": {
+          "passed": true,
+          "expected": 3000,
+          "actual": 3000
+        },
+        "startCommand": {
+          "passed": true,
+          "expected": null,
+          "actual": null
+        }
+      },
+      "score": {
+        "correct": 6,
+        "total": 6,
+        "passed": true
+      },
+      "plan": {
+        "repo": {
+          "owner": "Mabsrencode",
+          "name": "nextjs-boilerplate-postgresql",
+          "branch": "master",
+          "commitSha": "4caa75a7b0559ae767448d39e54255e4017767ab"
+        },
+        "framework": "Next.js",
+        "confidence": "medium",
+        "services": [
+          {
+            "type": "web",
+            "port": 3000,
+            "startCommand": null
+          }
+        ],
+        "databases": [
+          {
+            "type": "postgres"
+          }
+        ],
+        "variables": [
+          {
+            "key": "DATABASE_URL",
+            "required": true,
+            "source": "database"
+          },
+          {
+            "key": "BETTER_AUTH_SECRET",
+            "required": true,
+            "source": "generated"
+          },
+          {
+            "key": "BETTER_AUTH_URL",
+            "required": true,
+            "source": "user"
+          },
+          {
+            "key": "NEXT_PUBLIC_APP_URL",
+            "required": true,
+            "source": "user"
+          }
+        ]
+      }
+    },
+    {
+      "id": "next-postgres-tecsmith-01",
+      "repo": "tecsmith-info/next-enterprise-starter",
+      "ref": "bc011f8c26705046566acf79cef3ebd52c9809c2",
+      "status": "scored",
+      "dimensions": {
+        "serviceCount": {
+          "passed": true,
+          "expected": 1,
+          "actual": 1
+        },
+        "serviceType": {
+          "passed": true,
+          "expected": "web",
+          "actual": "web"
+        },
+        "databases": {
+          "passed": true,
+          "expected": [
+            "postgres"
+          ],
+          "actual": [
+            "postgres"
+          ]
+        },
+        "requiredVariables": {
+          "passed": true,
+          "expected": [
+            "DATABASE_URL",
+            "AUTH_SECRET",
+            "APP_URL",
+            "AUTH_TRUST_HOST"
+          ],
+          "actual": [
+            "APP_URL",
+            "AUTH_SECRET",
+            "AUTH_TRUST_HOST",
+            "DATABASE_URL"
+          ]
+        },
+        "port": {
+          "passed": true,
+          "expected": 3000,
+          "actual": 3000
+        },
+        "startCommand": {
+          "passed": true,
+          "expected": null,
+          "actual": null
+        }
+      },
+      "score": {
+        "correct": 6,
+        "total": 6,
+        "passed": true
+      },
+      "plan": {
+        "repo": {
+          "owner": "tecsmith-info",
+          "name": "next-enterprise-starter",
+          "branch": "main",
+          "commitSha": "bc011f8c26705046566acf79cef3ebd52c9809c2"
+        },
+        "framework": "Next.js",
+        "confidence": "medium",
+        "services": [
+          {
+            "type": "web",
+            "port": 3000,
+            "startCommand": null
+          }
+        ],
+        "databases": [
+          {
+            "type": "postgres"
+          }
+        ],
+        "variables": [
+          {
+            "key": "DATABASE_URL",
+            "required": true,
+            "source": "database"
+          },
+          {
+            "key": "AUTH_SECRET",
+            "required": true,
+            "source": "generated"
+          },
+          {
+            "key": "AUTH_TRUST_HOST",
+            "required": true,
+            "source": "user"
+          },
+          {
+            "key": "APP_URL",
+            "required": true,
+            "source": "user"
+          },
+          {
+            "key": "SMTP_HOST",
+            "required": false,
+            "source": "user"
+          },
+          {
+            "key": "SMTP_PORT",
+            "required": false,
+            "source": "default"
+          },
+          {
+            "key": "SMTP_USER",
+            "required": false,
+            "source": "user"
+          },
+          {
+            "key": "SMTP_PASSWORD",
+            "required": false,
+            "source": "user"
+          },
+          {
+            "key": "MAIL_FROM",
+            "required": false,
+            "source": "user"
+          },
+          {
+            "key": "AUTH_GITHUB_ID",
+            "required": false,
+            "source": "user"
+          },
+          {
+            "key": "AUTH_GITHUB_SECRET",
+            "required": false,
+            "source": "user"
+          },
+          {
+            "key": "AUTH_GOOGLE_ID",
+            "required": false,
+            "source": "user"
+          },
+          {
+            "key": "AUTH_GOOGLE_SECRET",
+            "required": false,
+            "source": "user"
+          }
+        ]
+      }
+    },
+    {
+      "id": "vite-static-dan5py-01",
+      "repo": "dan5py/react-vite-shadcn-ui",
+      "ref": "6be1e78987b5cc63706e40fd1a38d02bf6491ae3",
+      "status": "scored",
+      "dimensions": {
+        "serviceCount": {
+          "passed": true,
+          "expected": 1,
+          "actual": 1
+        },
+        "serviceType": {
+          "passed": true,
+          "expected": "static",
+          "actual": "static"
+        },
+        "databases": {
+          "passed": true,
+          "expected": [],
+          "actual": []
+        },
+        "requiredVariables": {
+          "passed": true,
+          "expected": [],
+          "actual": []
+        },
+        "startCommand": {
+          "passed": true,
+          "expected": null,
+          "actual": null
+        }
+      },
+      "score": {
+        "correct": 5,
+        "total": 5,
+        "passed": true
+      },
+      "plan": {
+        "repo": {
+          "owner": "dan5py",
+          "name": "react-vite-shadcn-ui",
+          "branch": "main",
+          "commitSha": "6be1e78987b5cc63706e40fd1a38d02bf6491ae3"
+        },
+        "framework": "Vite (React)",
+        "confidence": "high",
+        "services": [
+          {
+            "type": "static",
+            "port": 3000,
+            "startCommand": null
+          }
+        ],
+        "databases": [],
+        "variables": []
+      }
+    },
+    {
+      "id": "vite-static-ricardo-01",
+      "repo": "RicardoValdovinos/vite-react-boilerplate",
+      "ref": "e086793a11203600e109da4db437b140c3255c83",
+      "status": "scored",
+      "dimensions": {
+        "serviceCount": {
+          "passed": true,
+          "expected": 1,
+          "actual": 1
+        },
+        "serviceType": {
+          "passed": true,
+          "expected": "static",
+          "actual": "static"
+        },
+        "databases": {
+          "passed": true,
+          "expected": [],
+          "actual": []
+        },
+        "requiredVariables": {
+          "passed": true,
+          "expected": [],
+          "actual": []
+        },
+        "startCommand": {
+          "passed": true,
+          "expected": null,
+          "actual": null
+        }
+      },
+      "score": {
+        "correct": 5,
+        "total": 5,
+        "passed": true
+      },
+      "plan": {
+        "repo": {
+          "owner": "RicardoValdovinos",
+          "name": "vite-react-boilerplate",
+          "branch": "main",
+          "commitSha": "e086793a11203600e109da4db437b140c3255c83"
+        },
+        "framework": "Vite + React",
+        "confidence": "medium",
+        "services": [
+          {
+            "type": "static",
+            "port": 3000,
+            "startCommand": null
+          }
+        ],
+        "databases": [],
+        "variables": []
+      }
+    }
+  ],
+  "broken": []
+}
