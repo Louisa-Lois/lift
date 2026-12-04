@@ -100,6 +100,10 @@ const ZONES: {
 /** Every palette in the brand kit, complete and in the kit's order. Shared colours appear in each. */
 const PALETTE: { title: string; colours: string[] }[] = [
   {
+    title: "Neutral · every palette",
+    colours: ["cloud-white"],
+  },
+  {
     title: "General · light",
     colours: [
       "frost",
@@ -729,7 +733,7 @@ export function StyleGuide() {
         <Section
           id="palette"
           title="Brand palette"
-          intro="Every palette in the brand kit, complete, exactly as the kit groups them: 46 colours in all. These are the --lift-* variables; the themes are built only from them."
+          intro="Every palette in the brand kit, complete, exactly as the kit groups them: 47 colours in all, Cloud White included. These are the --lift-* variables; the themes are built only from them."
         >
           <div className="flex flex-col gap-8">
             {PALETTE.map((group) => (
