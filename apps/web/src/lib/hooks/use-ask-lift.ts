@@ -2,6 +2,7 @@
 
 import {
   type AgentMessage,
+  type ChatAction,
   type ChatOutcome,
   type ChatToolCall,
   isLiftApiError,
@@ -17,6 +18,8 @@ export interface ChatEntry {
   role: "user" | "assistant";
   text: string;
   tools: ChatToolCall[];
+  /** The answer's approval cards: what Lift proposes, and where each one stands. */
+  actions: ChatAction[];
   /** The answer is still coming. */
   streaming: boolean;
   /** How an answer ended when it didn't simply answer, with why in words. */
@@ -29,6 +32,7 @@ const fromSaved = (message: AgentMessage): ChatEntry => ({
   role: message.role,
   text: message.text,
   tools: message.tools,
+  actions: message.actions,
   streaming: false,
 });
 
@@ -89,8 +93,8 @@ export function useAskLift(projectId: string | null, enabled: boolean) {
       const answerKey = localKey("answer");
       setEntries((current) => [
         ...current,
-        { key: localKey("question"), role: "user", text, tools: [], streaming: false },
-        { key: answerKey, role: "assistant", text: "", tools: [], streaming: true },
+        { key: localKey("question"), role: "user", text, tools: [], actions: [], streaming: false },
+        { key: answerKey, role: "assistant", text: "", tools: [], actions: [], streaming: true },
       ]);
       const update = (change: (entry: ChatEntry) => ChatEntry) =>
         setEntries((current) =>
@@ -103,6 +107,9 @@ export function useAskLift(projectId: string | null, enabled: boolean) {
             update((entry) => ({ ...entry, text: entry.text + event.data.text }));
           } else if (event.event === "tool_call") {
             update((entry) => ({ ...entry, tools: upsert(entry.tools, event.data) }));
+          } else if (event.event === "approval_required") {
+            const card = event.data;
+            update((entry) => ({ ...entry, actions: [...entry.actions, card] }));
           } else {
             setSessionId(event.data.sessionId);
             const { outcome, detail } = event.data;
@@ -132,6 +139,42 @@ export function useAskLift(projectId: string | null, enabled: boolean) {
 
   const stop = useCallback(() => abort.current?.abort(), []);
 
+  /** Puts a card's new state wherever it shows. */
+  const replaceAction = useCallback((card: ChatAction) => {
+    setEntries((current) =>
+      current.map((entry) =>
+        entry.actions.some((action) => action.actionId === card.actionId)
+          ? {
+              ...entry,
+              actions: entry.actions.map((action) =>
+                action.actionId === card.actionId ? card : action,
+              ),
+            }
+          : entry,
+      ),
+    );
+  }, []);
+
+  /**
+   * Approves or rejects a proposal. While it runs the card shows `approved`; then it shows what
+   * came of it. If the API refuses (expired, already decided), the card shows why.
+   */
+  const decide = useCallback(
+    async (card: ChatAction, approve: boolean) => {
+      replaceAction({ ...card, status: approve ? "approved" : card.status });
+      try {
+        replaceAction(await (approve ? api.chat.approve : api.chat.reject)(card.actionId));
+      } catch (error) {
+        const detail = isLiftApiError(error)
+          ? error.detail
+          : "Lift couldn't reach the server. Try again.";
+        const expired = isLiftApiError(error) && /expired/i.test(error.detail);
+        replaceAction({ ...card, status: expired ? "expired" : card.status, detail });
+      }
+    },
+    [replaceAction],
+  );
+
   const startOver = useCallback(() => {
     abort.current?.abort();
     setSessionId(null);
@@ -142,6 +185,7 @@ export function useAskLift(projectId: string | null, enabled: boolean) {
     entries,
     ask,
     stop,
+    decide,
     startOver,
     busy,
     loading: enabled && projectId !== null && conversation.isPending,

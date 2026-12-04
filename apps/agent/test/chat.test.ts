@@ -8,7 +8,7 @@ import {
   CHAT_MAX_TOOLS_PER_STEP,
   CHAT_TIME_MS,
 } from "../src/chat/chat";
-import { CHAT_TOOL_DEFINITIONS, CHAT_TOOL_NAMES } from "../src/chat/tools";
+import { CHAT_TOOL_DEFINITIONS, CHAT_TOOL_NAMES, PROPOSALS_PER_ANSWER } from "../src/chat/tools";
 import { type ChatCallRequest, createLlm, newTask, ToolInputUnreadable } from "../src/llm";
 import {
   FAILED,
@@ -340,8 +340,132 @@ describe("Ask Lift's answer loop", () => {
   });
 });
 
+describe("Ask Lift's proposals", () => {
+  const WEB_FIRST = fixtures.fixtureIds.deployments.webFirst;
+  const WEB_ACTIVE = fixtures.fixtureIds.deployments.webActive;
+  const proposalsIn = (lines: AgentChatLine[]) =>
+    lines.flatMap((line) => (line.event === "proposal" ? [line.data] : []));
+
+  it("turns a rollback into an approval card, and tells the model nothing has changed", async () => {
+    const api = fakeApi();
+    const { lines, requests, end } = await ask(
+      [
+        {
+          content: [toolUse("toolu_1", "propose_rollback", { deploymentId: WEB_FIRST })],
+          stop: "tool_use",
+        },
+        {
+          content: [text("I've proposed rolling web back; approve it to go ahead.")],
+          stop: "end_turn",
+        },
+      ],
+      { api },
+    );
+    expect(end).toEqual({ outcome: "answered" });
+    const [card] = proposalsIn(lines);
+    expect(card?.args).toEqual({ tool: "rollback", deploymentId: WEB_FIRST });
+    expect(card?.summary).toMatch(/^Roll web back to [0-9a-f]{7}/);
+    // A proposal is a card, not a look-up: no chip.
+    expect(lines.some((line) => line.event === "tool_call")).toBe(false);
+    const result = resultText(toolResults(requests[1])[0]);
+    expect(result).toContain("Nothing has changed yet");
+    expect(result).toContain("only if an editor approves");
+    // Proposing only ever reads.
+    expect(api.calls.every((call) => call.method === "GET")).toBe(true);
+  });
+
+  it("refuses to propose rolling back to the running deployment, or to one from another project", async () => {
+    const api = fakeApi();
+    const { requests, lines } = await ask(
+      [
+        {
+          content: [
+            toolUse("toolu_1", "propose_rollback", { deploymentId: WEB_ACTIVE }),
+            toolUse("toolu_2", "propose_rollback", { deploymentId: OTHER_PROJECT_DEPLOYMENT }),
+            toolUse("toolu_3", "propose_restart", { serviceId: "svc_zzzzzzzzzzzzzzzzzzzzzzzz" }),
+          ],
+          stop: "tool_use",
+        },
+        { content: [text("Nothing to propose.")], stop: "end_turn" },
+      ],
+      { api },
+    );
+    const [running, other, outside] = toolResults(requests[1]);
+    expect(resultText(running)).toContain("the one running now");
+    expect(resultText(other)).toContain("isn't in this project");
+    expect(resultText(outside)).toContain(
+      "no service svc_zzzzzzzzzzzzzzzzzzzzzzzz in this project",
+    );
+    expect([running, other, outside].every((result) => result?.is_error)).toBe(true);
+    expect(proposalsIn(lines)).toEqual([]);
+  });
+
+  it("shows a settings change's before and after, and refuses one that changes nothing", async () => {
+    const { lines, requests } = await ask([
+      {
+        content: [
+          toolUse("toolu_1", "propose_settings_change", {
+            serviceId: WEB.id,
+            port: 8080,
+            memoryMb: 1024,
+          }),
+          toolUse("toolu_2", "propose_settings_change", { serviceId: WEB.id, port: WEB.port }),
+          toolUse("toolu_3", "propose_settings_change", { serviceId: WEB.id, memoryMb: 4096 }),
+        ],
+        stop: "tool_use",
+      },
+      { content: [text("Proposed.")], stop: "end_turn" },
+    ]);
+    const [card] = proposalsIn(lines);
+    expect(card).toEqual({
+      args: {
+        tool: "update_settings",
+        serviceId: WEB.id,
+        settings: { port: 8080, memoryMb: 1024 },
+      },
+      summary: "Change web's port and memory (MB), then redeploy",
+      diff: `port: ${WEB.port} → 8080\nmemory (MB): ${WEB.memoryMb} → 1024`,
+    });
+    const [, same, tooBig] = toolResults(requests[1]);
+    expect(resultText(same)).toContain("already the service's settings");
+    expect(resultText(tooBig)).toContain("isn't valid");
+  });
+
+  it(`makes at most ${PROPOSALS_PER_ANSWER} proposals in one answer`, async () => {
+    const uses = Array.from({ length: PROPOSALS_PER_ANSWER + 1 }, (_, i) =>
+      toolUse(`toolu_${i}`, "propose_restart", { serviceId: WEB.id }),
+    );
+    const { lines, requests } = await ask([
+      { content: uses, stop: "tool_use" },
+      { content: [text("Proposed.")], stop: "end_turn" },
+    ]);
+    expect(proposalsIn(lines)).toHaveLength(PROPOSALS_PER_ANSWER);
+    expect(toolResults(requests[1]).at(-1)?.is_error).toBe(true);
+  });
+
+  it("proposes a redeploy and a Postgres database in words a person can approve", async () => {
+    const { lines } = await ask([
+      {
+        content: [
+          toolUse("toolu_1", "propose_redeploy", { serviceId: WEB.id }),
+          toolUse("toolu_2", "propose_database", { name: "orders" }),
+        ],
+        stop: "tool_use",
+      },
+      { content: [text("Proposed.")], stop: "end_turn" },
+    ]);
+    expect(proposalsIn(lines).map((card) => [card.args, card.summary])).toEqual([
+      [{ tool: "redeploy", serviceId: WEB.id }, `Redeploy web from ${WEB.repo.branch}`],
+      [
+        { tool: "add_database", type: "postgres", name: "orders" },
+        "Add a Postgres database called orders",
+      ],
+    ]);
+  });
+});
+
 describe("Ask Lift's tools", () => {
-  it("are all read-only look-ups, offered in a fixed order with streamed inputs", () => {
+  it("are read-only look-ups, then proposals, in a fixed order with streamed inputs", () => {
     expect(CHAT_TOOL_NAMES).toEqual([
       "list_services",
       "get_service",
@@ -353,6 +477,12 @@ describe("Ask Lift's tools", () => {
       "read_repo_tree",
       "read_file",
       "list_activity",
+      // Proposals: cards for the person, never writes.
+      "propose_rollback",
+      "propose_redeploy",
+      "propose_restart",
+      "propose_settings_change",
+      "propose_database",
     ]);
     for (const definition of CHAT_TOOL_DEFINITIONS) {
       expect(definition.eager_input_streaming).toBe(true);

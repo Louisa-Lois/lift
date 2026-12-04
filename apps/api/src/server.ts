@@ -150,7 +150,14 @@ export function buildServer(env: Env, options: ServerOptions = {}) {
   const heartbeatMs = options.sseHeartbeatMs ?? SSE_HEARTBEAT_MS;
   app.register(eventRoutes, { prefix: API_BASE_PATH, heartbeatMs });
   app.register(logRoutes, { prefix: API_BASE_PATH, heartbeatMs });
-  app.register(agentChatRoutes, { prefix: API_BASE_PATH, agent, heartbeatMs });
+  app.register(agentChatRoutes, {
+    prefix: API_BASE_PATH,
+    agent,
+    github,
+    secretBox,
+    appsDomain: env.APPS_DOMAIN,
+    heartbeatMs,
+  });
 
   // The worker's routes: reachable only on the private IP, never through Traefik.
   app.register(internalDeploymentRoutes, {

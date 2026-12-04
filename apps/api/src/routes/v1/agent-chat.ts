@@ -1,6 +1,8 @@
 import {
+  AgentActionId,
   type AgentChatEnd,
   AgentConversation,
+  ChatAction,
   type ChatDone,
   type ChatToolCall,
   newId,
@@ -13,6 +15,7 @@ import { problem } from "../../lib/problem";
 import { openSse } from "../../lib/sse";
 import { requireUser } from "../../plugins/auth";
 import { accessProject } from "../../services/access";
+import { decideAction } from "../../services/agent-actions";
 import {
   ANSWER_MAX_CHARS,
   conversationOf,
@@ -20,10 +23,13 @@ import {
   findChatSession,
   historyOf,
   lastMessages,
+  proposeAction,
   readAgentLines,
   saveMessage,
 } from "../../services/agent-chat";
 import type { AgentClient } from "../../services/agent-client";
+import type { SecretBox } from "../../services/crypto";
+import type { Github } from "../../services/github";
 
 const ProjectParams = z.object({ projectId: ProjectId });
 
@@ -37,8 +43,11 @@ export const ASK_HEARTBEAT_MS = 15_000;
  */
 export const agentChatRoutes: FastifyPluginAsyncZod<{
   agent: AgentClient;
+  github: Github;
+  secretBox: SecretBox | null;
+  appsDomain: string;
   heartbeatMs?: number;
-}> = async (app, { agent, heartbeatMs = ASK_HEARTBEAT_MS }) => {
+}> = async (app, { agent, github, secretBox, appsDomain, heartbeatMs = ASK_HEARTBEAT_MS }) => {
   /** People with an answer on its way: one at a time each, so a double click can't pay twice. */
   const answering = new Set<string>();
 
@@ -115,6 +124,7 @@ export const agentChatRoutes: FastifyPluginAsyncZod<{
         const heartbeat = setInterval(() => sse.comment("working"), heartbeatMs);
         let answer = "";
         const tools = new Map<string, ChatToolCall>();
+        const proposed: string[] = [];
         let end: AgentChatEnd | null = null;
         try {
           for await (const line of readAgentLines(stream, request.log, sse.signal)) {
@@ -124,6 +134,15 @@ export const agentChatRoutes: FastifyPluginAsyncZod<{
             } else if (line.event === "tool_call") {
               tools.set(line.data.id, line.data);
               await sse.send({ event: "tool_call", data: JSON.stringify(line.data) });
+            } else if (line.event === "proposal") {
+              // Only a record: nothing runs until an editor approves it.
+              const card = await proposeAction(app.db, {
+                sessionId,
+                projectId,
+                proposal: line.data,
+              });
+              proposed.push(card.actionId);
+              await sse.send({ event: "approval_required", data: JSON.stringify(card) });
             } else {
               end = line.data;
             }
@@ -139,7 +158,7 @@ export const agentChatRoutes: FastifyPluginAsyncZod<{
           : (end ?? { outcome: "failed", detail: "Lift stopped answering. Try again." });
         try {
           const saved =
-            answer.trim() !== "" || tools.size > 0
+            answer.trim() !== "" || tools.size > 0 || proposed.length > 0
               ? await saveMessage(app.db, {
                   sessionId,
                   role: "assistant",
@@ -147,6 +166,7 @@ export const agentChatRoutes: FastifyPluginAsyncZod<{
                     text: answer.slice(0, ANSWER_MAX_CHARS),
                     tools: [...tools.values()],
                     outcome: ended.outcome,
+                    actions: proposed,
                   },
                 })
               : null;
@@ -169,4 +189,41 @@ export const agentChatRoutes: FastifyPluginAsyncZod<{
       }
     },
   );
+
+  const ActionParams = z.object({ actionId: AgentActionId });
+  for (const decision of ["approve", "reject"] as const) {
+    app.post(
+      `/agent/actions/:actionId/${decision}`,
+      {
+        // A proposal from your own conversation; the handler checks you're an editor.
+        config: { agent: false },
+        schema: {
+          summary:
+            decision === "approve"
+              ? "Approve one of Ask Lift's proposals: it runs now, as you (editors)"
+              : "Reject one of Ask Lift's proposals: nothing runs",
+          description:
+            "Only a proposal from your own conversation, still within its 10 minutes, and once. The answer is its card as it now stands: `completed` with what it started, or `failed` with why.",
+          tags: ["agent"],
+          params: ActionParams,
+          response: { 200: ChatAction },
+        },
+      },
+      async (request) => {
+        const user = requireUser(request);
+        return decideAction(
+          {
+            db: app.db,
+            redis: app.redis,
+            queues: app.queues,
+            log: request.log,
+            github,
+            secretBox,
+            appsDomain,
+          },
+          { actionId: request.params.actionId, user, approve: decision === "approve" },
+        );
+      },
+    );
+  }
 };

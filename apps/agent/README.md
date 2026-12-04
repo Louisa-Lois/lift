@@ -12,9 +12,10 @@ The AI service: onboarding planner, autofix, ops chat and watcher. Internal only
   - The last call has tools switched off, so it always ends with an answer.
   - Every tool reads the public API as the person, through the `lift_svc_` credential, which can only read.
   - Every ID must belong to the project, checked before any read, and results are redacted and wrapped as untrusted. Variable values never reach the model.
+  - Five `propose_` tools (rollback, redeploy, restart, a settings change, a Postgres database) only describe a change: the API shows it as an approval card and runs it only when an editor approves. At most 3 a question.
 
 Every rule that must hold is checked in code after the model answers, so the prompts in `src/prompts/` can be rewritten without weakening one. Code, logs and anything an app printed reach the model redacted and wrapped as untrusted (`src/guardrails/`).
-**Next:** chat actions that wait for an editor's approval (the rest of AI-08).
+**Next:** patch proposals for code problems (AI-07).
 
 | Command | What it does |
 | --- | --- |

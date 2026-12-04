@@ -1,15 +1,17 @@
 "use client";
 
+import type { ChatAction } from "@lift/shared";
 import {
   ArrowUpIcon,
   CheckIcon,
   ChevronDownIcon,
   CircleAlertIcon,
-  EyeIcon,
   LoaderCircleIcon,
+  ShieldCheckIcon,
   SquareIcon,
   SquarePenIcon,
 } from "lucide-react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   createContext,
@@ -37,6 +39,7 @@ import {
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { type AskLiftChat, type ChatEntry, useAskLift } from "@/lib/hooks/use-ask-lift";
+import { useProject } from "@/lib/hooks/use-projects";
 import { cn } from "@/lib/utils";
 import "./ask-lift.css";
 
@@ -116,7 +119,7 @@ export function AskLiftProvider({ children }: { children: ReactNode }) {
       {children}
       {projectId ? (
         <>
-          <AskLiftDrawer open={isOpen} onOpenChange={setOpen} chat={chat} />
+          <AskLiftDrawer projectId={projectId} open={isOpen} onOpenChange={setOpen} chat={chat} />
           {isOpen ? null : <AskLiftFloat onOpen={() => setOpen(true)} />}
         </>
       ) : null}
@@ -219,7 +222,109 @@ function ToolChip({ tool }: { tool: ChatEntry["tools"][number] }) {
   );
 }
 
-function Entry({ entry }: { entry: ChatEntry }) {
+/**
+ * One of Lift's proposals (AI-08): what it would do, and for an editor, Approve and Reject. It runs
+ * only when approved, as the person who approved it, and the card then says what came of it.
+ */
+function ActionCard({
+  card,
+  projectId,
+  canApprove,
+  onDecide,
+}: {
+  card: ChatAction;
+  projectId: string;
+  canApprove: boolean;
+  onDecide: (card: ChatAction, approve: boolean) => void;
+}) {
+  const expiresAt = new Date(card.expiresAt);
+  const status =
+    card.status === "proposed" && Date.now() >= expiresAt.getTime() ? "expired" : card.status;
+  const until = expiresAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return (
+    <section
+      aria-label={`Proposal: ${card.summary}`}
+      className="proposal-card flex flex-col gap-2.5 p-3.5"
+      data-status={status}
+    >
+      <div className="flex items-start gap-2">
+        <ShieldCheckIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <span className="font-medium text-muted-foreground text-xs">Lift proposes</span>
+          <p className="font-medium">{card.summary}</p>
+          {card.diff ? (
+            <pre className="proposal-diff whitespace-pre-wrap font-mono text-xs [font-variant-ligatures:none]">
+              {card.diff}
+            </pre>
+          ) : null}
+        </div>
+      </div>
+      {status === "proposed" ? (
+        canApprove ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" className="rounded-full" onClick={() => onDecide(card, true)}>
+              Approve
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="rounded-full"
+              onClick={() => onDecide(card, false)}
+            >
+              Reject
+            </Button>
+            <span className="text-muted-foreground text-xs">Waits for you until {until}.</span>
+          </div>
+        ) : (
+          <p className="text-muted-foreground text-xs">Only an editor can approve this.</p>
+        )
+      ) : status === "approved" ? (
+        <p className="flex items-center gap-2 text-muted-foreground text-xs">
+          <LoaderCircleIcon aria-hidden="true" className="size-3.5 animate-spin" />
+          Approved, running…
+        </p>
+      ) : status === "completed" ? (
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+          <CheckIcon aria-hidden="true" className="size-3.5 text-(--status-active)" />
+          {card.detail ?? "Done."}
+          {card.deploymentId ? (
+            <Link
+              href={`/p/${projectId}/deployments/${card.deploymentId}`}
+              className="font-medium text-primary underline underline-offset-4"
+            >
+              Open the deployment
+            </Link>
+          ) : null}
+        </p>
+      ) : status === "failed" ? (
+        <p role="alert" className="ask-failed">
+          {card.detail ?? "It didn't work. Try it from the dashboard."}
+        </p>
+      ) : status === "rejected" ? (
+        <p className="text-muted-foreground text-xs">Rejected. Nothing changed.</p>
+      ) : (
+        <p className="text-muted-foreground text-xs">Expired. Ask again if you still want it.</p>
+      )}
+      {status === "proposed" && card.detail ? (
+        <p role="alert" className="text-destructive text-xs">
+          {card.detail}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+function Entry({
+  entry,
+  projectId,
+  canApprove,
+  onDecide,
+}: {
+  entry: ChatEntry;
+  projectId: string;
+  canApprove: boolean;
+  onDecide: (card: ChatAction, approve: boolean) => void;
+}) {
   if (entry.role === "user") {
     return (
       <div className="ask-question ml-10 self-end">
@@ -246,6 +351,15 @@ function Entry({ entry }: { entry: ChatEntry }) {
             <AnswerText text={entry.text} />
           </div>
         ) : null}
+        {entry.actions.map((card) => (
+          <ActionCard
+            key={card.actionId}
+            card={card}
+            projectId={projectId}
+            canApprove={canApprove}
+            onDecide={onDecide}
+          />
+        ))}
         {entry.streaming && !entry.text ? (
           <p className="flex items-center gap-2 text-muted-foreground">
             Lift is looking into it
@@ -284,14 +398,19 @@ function poseFor(chat: AskLiftChat): PupPose {
 }
 
 function AskLiftDrawer({
+  projectId,
   open,
   onOpenChange,
   chat,
 }: {
+  projectId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   chat: AskLiftChat;
 }) {
+  // Editors and owners may approve Lift's proposals; viewers see them, and that they can't.
+  const project = useProject(projectId);
+  const canApprove = project.data !== undefined && project.data.role !== "viewer";
   const [draft, setDraft] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -335,8 +454,8 @@ function AskLiftDrawer({
             <div className="flex min-w-0 flex-1 flex-col gap-1 pb-1">
               <SheetTitle className="zone-display text-2xl">Ask Lift</SheetTitle>
               <span className="look-only">
-                <EyeIcon aria-hidden="true" className="size-3" />
-                Looks, never changes
+                <ShieldCheckIcon aria-hidden="true" className="size-3" />
+                Asks before changing
               </span>
             </div>
             <Button
@@ -354,8 +473,8 @@ function AskLiftDrawer({
             </Button>
           </div>
           <SheetDescription className="text-foreground/80">
-            Questions about this project, answered from its status, logs and code. Lift can look,
-            but it can't change anything.
+            Questions about this project, answered from its status, logs and code. Lift changes
+            something only when an editor approves it.
           </SheetDescription>
         </SheetHeader>
 
@@ -393,7 +512,15 @@ function AskLiftDrawer({
               </ul>
             </div>
           ) : (
-            entries.map((entry) => <Entry key={entry.key} entry={entry} />)
+            entries.map((entry) => (
+              <Entry
+                key={entry.key}
+                entry={entry}
+                projectId={projectId}
+                canApprove={canApprove}
+                onDecide={(card, approve) => void chat.decide(card, approve)}
+              />
+            ))
           )}
         </div>
         <p aria-live="polite" className="sr-only">

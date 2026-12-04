@@ -5,6 +5,7 @@ import {
   type ApiToken,
   appHostname,
   appUrl,
+  type ChatAction,
   type ChatToolCall,
   CreateDatabaseBody,
   CreateDomainBody,
@@ -261,10 +262,29 @@ const heartbeats = (signal: AbortSignal, send: (frame: string) => void) =>
   });
 
 /** Ask Lift with mocks on: one conversation, kept in memory, and one scripted answer. */
-const askLift: { sessionId: string | null; messages: AgentMessage[] } = {
+const askLift: {
+  sessionId: string | null;
+  messages: AgentMessage[];
+  actions: Map<string, ChatAction>;
+} = {
   sessionId: null,
   messages: [],
+  actions: new Map(),
 };
+
+/** The scripted answer's proposal: rolling web back to the deploy before the failed one. */
+function proposalCard(): ChatAction {
+  const first = fixtures.deploymentDetails[fixtures.fixtureIds.deployments.webFirst];
+  const sha = first?.commitSha.slice(0, 7) ?? "0000000";
+  return {
+    actionId: newId("act"),
+    tool: "rollback",
+    summary: `Roll web back to ${sha} (“${first?.commitMessage ?? "its first deploy"}”)`,
+    status: "proposed",
+    deploymentId: null,
+    expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+  };
+}
 
 /** A believable answer about the demo's failed web deploy, streamed like the real one. */
 function askLiftScript() {
@@ -330,6 +350,29 @@ export const handlers = [
     domains.splice(index, 1);
     return new HttpResponse(null, { status: 204 });
   }),
+  http.post(api("/agent/actions/:actionId/:decision"), ({ params }) => {
+    const card = askLift.actions.get(String(params.actionId));
+    if (!card) return problem(404, "not_found", "Not found", "No such proposal.");
+    if (card.status !== "proposed") {
+      return problem(409, "conflict", "Conflict", `This proposal was already ${card.status}.`);
+    }
+    const decided: ChatAction =
+      params.decision === "approve"
+        ? {
+            ...card,
+            status: "completed",
+            detail: "Rolling back to the earlier deploy.",
+            deploymentId: fixtures.fixtureIds.deployments.webFirst,
+          }
+        : { ...card, status: "rejected" };
+    askLift.actions.set(card.actionId, decided);
+    for (const message of askLift.messages) {
+      message.actions = message.actions.map((action) =>
+        action.actionId === decided.actionId ? decided : action,
+      );
+    }
+    return HttpResponse.json(decided);
+  }),
   http.get(api("/projects/:projectId/agent/messages"), () =>
     HttpResponse.json({ sessionId: askLift.sessionId, messages: askLift.messages.slice(-20) }),
   ),
@@ -344,6 +387,7 @@ export const handlers = [
       role: "user",
       text: body.text,
       tools: [],
+      actions: [],
       createdAt: now,
     });
     const { tools, text } = askLiftScript();
@@ -360,11 +404,15 @@ export const handlers = [
         frame("text_delta", { text: word });
         await pause(25);
       }
+      const card = proposalCard();
+      askLift.actions.set(card.actionId, card);
+      frame("approval_required", card);
       const message: AgentMessage = {
         id: newId("msg"),
         role: "assistant",
         text,
         tools: tools.map((tool) => ({ ...tool, status: "done" as const })),
+        actions: [card],
         createdAt: new Date().toISOString(),
       };
       askLift.messages.push(message);

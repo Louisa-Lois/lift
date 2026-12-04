@@ -1,4 +1,10 @@
-import { type ChatStreamEvent, LiftApiError, type SendAgentMessageBody } from "@lift/shared";
+import {
+  type ChatAction,
+  type ChatStreamEvent,
+  LiftApiError,
+  type SendAgentMessageBody,
+} from "@lift/shared";
+import * as fixtures from "@lift/shared/fixtures";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,7 +20,10 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/lib/api", () => ({
-  api: { chat: { conversation: vi.fn(), send: vi.fn() } },
+  api: {
+    chat: { conversation: vi.fn(), send: vi.fn(), approve: vi.fn(), reject: vi.fn() },
+    projects: { get: vi.fn() },
+  },
 }));
 
 type Send = (
@@ -58,6 +67,7 @@ const drawer = () => screen.getByRole("dialog", { name: "Ask Lift" });
 
 beforeEach(() => {
   location.pathname = `/p/${PROJECT}`;
+  vi.mocked(api.projects.get).mockResolvedValue({ ...fixtures.project, role: "owner" });
   vi.mocked(api.chat.conversation).mockResolvedValue({ sessionId: null, messages: [] });
   setSend(() => answer());
 });
@@ -124,6 +134,7 @@ describe("Ask Lift", () => {
           role: "user",
           text: "Is web up?",
           tools: [],
+          actions: [],
           createdAt: "2026-12-04T05:00:00Z",
         },
         {
@@ -133,6 +144,7 @@ describe("Ask Lift", () => {
           tools: [
             { id: "toolu_9", tool: "get_runtime_logs", summary: "Read web's logs", status: "done" },
           ],
+          actions: [],
           createdAt: "2026-12-04T05:00:05Z",
         },
       ],
@@ -208,5 +220,107 @@ describe("Ask Lift", () => {
     expect(screen.queryByRole("button", { name: /Ask Lift/ })).toBeNull();
     pressShortcut();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("Ask Lift's proposals", () => {
+  const CARD: ChatAction = {
+    actionId: "act_aaaaaaaaaaaaaaaaaaaaaaaa" as ChatAction["actionId"],
+    tool: "update_settings",
+    summary: "Change web's port, then redeploy",
+    diff: "port: 3000 → 8080",
+    status: "proposed",
+    deploymentId: null,
+    expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+  };
+  async function* proposing(): AsyncGenerator<ChatStreamEvent> {
+    yield { event: "text_delta", data: { text: "web listens on 8080. I can change its port." } };
+    yield { event: "approval_required", data: CARD };
+    yield {
+      event: "done",
+      data: { sessionId: SESSION as never, messageId: null, outcome: "answered" },
+    };
+  }
+  const card = () => screen.findByRole("region", { name: `Proposal: ${CARD.summary}` });
+
+  async function askAndGetCard() {
+    setSend(() => proposing());
+    renderPage();
+    pressShortcut();
+    fireEvent.click(await within(drawer()).findByRole("button", { name: SUGGESTIONS[0] }));
+    return card();
+  }
+
+  it("shows what Lift proposes, and runs it only when an editor approves", async () => {
+    vi.mocked(api.chat.approve).mockResolvedValue({
+      ...CARD,
+      status: "completed",
+      detail: "Settings changed. Deploying 3f9c2a1.",
+      deploymentId: "dep_bbbbbbbbbbbbbbbbbbbbbbbb" as ChatAction["deploymentId"],
+    });
+    const region = await askAndGetCard();
+    expect(within(region).getByText("port: 3000 → 8080")).toBeTruthy();
+    expect(api.chat.approve).not.toHaveBeenCalled();
+    fireEvent.click(await within(region).findByRole("button", { name: "Approve" }));
+    expect(await within(region).findByText(/Settings changed\. Deploying 3f9c2a1\./)).toBeTruthy();
+    expect(api.chat.approve).toHaveBeenCalledWith(CARD.actionId);
+    expect(
+      within(region).getByRole("link", { name: "Open the deployment" }).getAttribute("href"),
+    ).toBe(`/p/${PROJECT}/deployments/dep_bbbbbbbbbbbbbbbbbbbbbbbb`);
+    expect(within(region).queryByRole("button", { name: "Approve" })).toBeNull();
+  });
+
+  it("does nothing when rejected", async () => {
+    vi.mocked(api.chat.reject).mockResolvedValue({ ...CARD, status: "rejected" });
+    const region = await askAndGetCard();
+    fireEvent.click(await within(region).findByRole("button", { name: "Reject" }));
+    expect(await within(region).findByText("Rejected. Nothing changed.")).toBeTruthy();
+    expect(api.chat.approve).not.toHaveBeenCalled();
+  });
+
+  it("shows viewers the proposal, without Approve", async () => {
+    vi.mocked(api.projects.get).mockResolvedValue({ ...fixtures.project, role: "viewer" });
+    const region = await askAndGetCard();
+    expect(await within(region).findByText("Only an editor can approve this.")).toBeTruthy();
+    expect(within(region).queryByRole("button", { name: "Approve" })).toBeNull();
+  });
+
+  it("says so when the proposal expired before it was approved", async () => {
+    vi.mocked(api.chat.approve).mockRejectedValue(
+      new LiftApiError({
+        type: "about:blank",
+        title: "Conflict",
+        status: 409,
+        detail: "This proposal expired. Ask Lift again if you still want it.",
+        code: "conflict",
+      }),
+    );
+    const region = await askAndGetCard();
+    fireEvent.click(await within(region).findByRole("button", { name: "Approve" }));
+    expect(
+      await within(region).findByText("Expired. Ask again if you still want it."),
+    ).toBeTruthy();
+  });
+
+  it("shows a saved conversation's cards as they stand", async () => {
+    vi.mocked(api.chat.conversation).mockResolvedValue({
+      sessionId: SESSION as never,
+      messages: [
+        {
+          id: "msg_cccccccccccccccccccccccc" as never,
+          role: "assistant",
+          text: "Done earlier.",
+          tools: [],
+          actions: [{ ...CARD, status: "failed", detail: "web has nothing running to restart." }],
+          createdAt: "2026-12-04T05:00:05Z",
+        },
+      ],
+    });
+    renderPage();
+    pressShortcut();
+    const region = await card();
+    expect(within(region).getByRole("alert").textContent).toBe(
+      "web has nothing running to restart.",
+    );
   });
 });
