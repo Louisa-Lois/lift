@@ -671,6 +671,103 @@ export async function rollbackDeployment(
 }
 
 /**
+ * Starts the running image again with the service's domains as they are now (BE-22): a new
+ * deployment of the active deployment's image, with no build, so the app answers on a domain just
+ * verified, or stops answering on one just removed. The worker swaps the containers as on any
+ * deploy, so no request fails.
+ *
+ * Nothing starts when nothing runs yet, or when a deployment is already on its way: that one gets
+ * its hostnames when it deploys, and starting the old image now could replace it. Returns the new
+ * deployment, or null when none was needed.
+ */
+export async function redeployForDomains(
+  deps: DeploymentDeps,
+  input: { service: ServiceRow; actor: Actor; reason: string },
+): Promise<DeploymentRow | null> {
+  const { service, actor } = input;
+  const created = await deps.db.transaction(async (tx) => {
+    await tx
+      .select({ id: schema.services.id })
+      .from(schema.services)
+      .where(eq(schema.services.id, service.id))
+      .for("update");
+    const busy = await tx
+      .select({ id: d.id })
+      .from(d)
+      .where(
+        and(eq(d.serviceId, service.id), inArray(d.status, ["queued", "building", "deploying"])),
+      )
+      .limit(1);
+    if (busy.length > 0) return null;
+    const [active] = await tx
+      .select()
+      .from(d)
+      .where(and(eq(d.serviceId, service.id), eq(d.status, "active")))
+      .orderBy(desc(d.queuedAt))
+      .limit(1);
+    if (!active?.imageTag) return null;
+    const now = new Date();
+    const [row] = await tx
+      .insert(d)
+      .values({
+        id: newId("dep"),
+        serviceId: service.id,
+        projectId: service.projectId,
+        status: "deploying",
+        trigger: "manual",
+        commitSha: active.commitSha,
+        commitMessage: active.commitMessage,
+        commitAuthor: active.commitAuthor,
+        imageTag: active.imageTag,
+        createdByUserId: actor.type === "user" ? actor.id : null,
+        queuedAt: now,
+        startedAt: now,
+      })
+      .returning();
+    if (!row) throw new Error("insert returned no deployment");
+    await tx.insert(timeline).values({
+      id: newId("dpe"),
+      deploymentId: row.id,
+      status: "deploying",
+      message: input.reason,
+      at: now,
+    });
+    const event = await recordEvent(tx, {
+      projectId: row.projectId,
+      actorType: actor.type,
+      actorId: actor.id,
+      type: "deployment.created",
+      data: toDeployment(row),
+    });
+    const job = await deployJobFor(tx, service, row.id, active.imageTag);
+    return { row, event, job };
+  });
+  if (!created) return null;
+  const { row, event, job } = created;
+  await publishEvents(deps.redis, [event], deps.log);
+  await appendSystemLine(
+    deps,
+    row.id,
+    `${input.reason} The running image (${row.commitSha.slice(0, 7)}) starts again with the service's addresses as they are now. No build runs.`,
+  );
+  try {
+    await enqueueDeploy(deps.queues, job);
+  } catch (error) {
+    deps.log.error({ err: error, deploymentId: row.id }, "couldn't queue a domain redeploy");
+    await failDeployment(deps, row.id, {
+      code: "upstream_unavailable",
+      message: "Lift couldn't queue the redeploy. Redeploy the service to apply its domains.",
+    });
+    throw problem(
+      "upstream_unavailable",
+      "The domain is saved, but Lift couldn't restart the app with it. Redeploy the service.",
+      { cause: error },
+    );
+  }
+  return row;
+}
+
+/**
  * `POST /deployments/:id/cancel`: only while it's queued or building. A queued build job is
  * dropped; a running build gets a `stop` op, and its next report gets 409 anyway. The log ends.
  */

@@ -1,8 +1,9 @@
 # Traefik v3 static configuration for the worker's apps router (INF-03).
 # Mounted at /etc/traefik/traefik.yml by infra/compose/worker.yml. App containers bring their own
 # routers as labels (docs/prd/04-infrastructure.md, "Deploy job"): entry point websecure, tls=true,
-# no certificate resolver. They are all served by the one wildcard certificate in dynamic/tls.yml,
-# so deploying an app never asks Let's Encrypt for anything.
+# no certificate resolver. Their generated hostnames are all served by the one wildcard
+# certificate in dynamic/tls.yml, so deploying an app never asks Let's Encrypt for anything. Only
+# a custom domain does, once, through the `custom` resolver below.
 
 global:
   checkNewVersion: false
@@ -56,6 +57,13 @@ certificatesResolvers:
         resolvers:
           - "1.1.1.1:53"
           - "1.0.0.1:53"
+  # Custom domains (BE-22): one certificate per hostname, by TLS-ALPN-01 on port 443, asked for
+  # the first time a container's `-custom` router names it (apps/worker/src/deploy/labels.ts). The
+  # API only lets a domain go active once its DNS points here, so the challenge can succeed.
+  custom:
+    acme:
+      storage: /letsencrypt/custom.json
+      tlsChallenge: {}
 
 # App containers run on this VM, so connecting to one takes well under a millisecond. A short dial
 # timeout means a request sent to a container that just went away (a swap, a crash) fails over

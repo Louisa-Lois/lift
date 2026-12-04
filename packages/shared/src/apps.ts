@@ -20,6 +20,23 @@ export function appsRouting(appsDomain: string): AppsRouting {
     : { scheme: "https", entryPoint: "websecure", tls: true };
 }
 
+/** Whether a hostname is one Lift gives out (`*.{appsDomain}`) rather than a custom domain. */
+export function isGeneratedHostname(hostname: string, appsDomain: string): boolean {
+  return hostname.toLowerCase().endsWith(`.${appsDomain.toLowerCase()}`);
+}
+
+/**
+ * The domain Lift itself runs on: `trylift.dev` for `apps.trylift.dev`. No custom domain may be
+ * it or under it, so nobody can take over the dashboard's or another app's address.
+ */
+export function platformDomain(appsDomain: string): string {
+  const domain = appsDomain.toLowerCase();
+  return domain.startsWith("apps.") ? domain.slice("apps.".length) : domain;
+}
+
+/** The Traefik certificate resolver for custom domains: one certificate each, by TLS-ALPN-01. */
+export const CUSTOM_DOMAIN_CERT_RESOLVER = "custom";
+
 /** A service's generated hostname: `{subdomain}.{appsDomain}`. */
 export function appHostname(subdomain: string, appsDomain: string): string {
   return `${subdomain}.${appsDomain.toLowerCase()}`;

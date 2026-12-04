@@ -114,7 +114,7 @@ All public routes sit under `/api/v1`, need a session or bearer token unless mar
 | `PUT /services/:id/variables` | Bulk upsert `{ variables: { KEY: value or null } }`, where null deletes; returns `{ variables, requiresRedeploy: true }` | editor | web, cli, agent |
 | `GET /projects/:id/databases` · `POST` | List; create `{ type, name? }`, returns 202 | viewer, editor | web, cli, agent |
 | `GET /databases/:id` · `DELETE` · `GET /databases/:id/credentials` | Read, delete, reveal the connection string | viewer, editor, editor | web, cli |
-| `GET /services/:id/domains` · `POST` · `DELETE /domains/:id` · `POST /domains/:id/verify` | Domains; custom ones are on the cut list | viewer, editor | web |
+| `GET /services/:id/domains` · `POST` · `DELETE /domains/:id` · `POST /domains/:id/verify` | Domains: the generated one, and custom ones (BE-22), `pending` until verify finds their DNS pointing at the generated hostname (a CNAME, or the same address); then `active`, and the running image starts again answering on them. Lift's own domain and reserved names are refused; at most 5 a service | viewer, editor | web |
 | `GET /projects/:id/events?cursor=` · `GET /projects/:id/events/stream` | Activity history, live | viewer | web |
 | `GET /services/:id/editor/tree?ref=` | Files for the editor's tree | viewer | web |
 | `POST /services/:id/editor/session` | `{ path }` → `{ documentName, token, baseSha, readOnly, user: { id, name, color, avatarUrl } }`; seeds the document from GitHub on first open | viewer | web |
@@ -251,7 +251,7 @@ The API owns authentication for everything. Agent routes check the user and proj
 - [ ] **BE-19** Agent proxy routes, service-token impersonation, approve and reject actions, diagnosis storage
 - [ ] **BE-20** Plan apply: project, services, databases, variables and the first deploy from an OnboardingPlan
 - [ ] **BE-21** Rate limits (100 requests a minute per user, 20 on agent routes, 60 per webhook), the role test sweep, OpenAPI covering every public route
-- [ ] **BE-22** (cut list) Custom domains with DNS verification
+- [ ] **BE-22** (cut list) Custom domains with DNS verification. Built: the routes above, verified against public DNS
 
 ### Acceptance tests
 

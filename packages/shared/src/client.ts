@@ -24,6 +24,7 @@ import { type CursorPage, cursorPage, HealthResponse } from "./schemas/common";
 import { type CreateDatabaseBody, Database, DatabaseCredentials } from "./schemas/database";
 import { type CreateDeploymentBody, Deployment, DeploymentDetail } from "./schemas/deployment";
 import { Diagnosis } from "./schemas/diagnosis";
+import { type CreateDomainBody, Domain } from "./schemas/domain";
 import {
   EditorChange,
   type EditorCommitBody,
@@ -95,6 +96,7 @@ const EditorChangePage = cursorPage(EditorChange);
 const ApiTokenPage = cursorPage(ApiToken);
 const VariablePage = cursorPage(Variable);
 const DatabasePage = cursorPage(Database);
+const DomainPage = cursorPage(Domain);
 /** A problem body whose `code` this version doesn't know: keep its text, take the code from the status. */
 const PartialProblem = z.object({
   type: z.string().optional(),
@@ -523,6 +525,23 @@ export function createLiftClient(options: LiftClientOptions) {
        * text, the look-ups it makes, and `done` with the saved conversation's ID.
        */
       send: askLift,
+    },
+
+    /** BE-22: a service's addresses, Lift's generated one and custom domains. */
+    domains: {
+      /** `GET /services/:id/domains`: the generated domain first, then custom ones. */
+      list: (serviceId: string) =>
+        call("GET", `/services/${segment(serviceId)}/domains`, DomainPage),
+      /** `POST /services/:id/domains`: a custom domain, `pending` until its DNS is verified. */
+      create: (serviceId: string, body: z.input<typeof CreateDomainBody>) =>
+        call("POST", `/services/${segment(serviceId)}/domains`, Domain, { body }),
+      /**
+       * `POST /domains/:id/verify`: checks the domain's DNS points at the service; once it does,
+       * it's `active` and the running app starts answering on it (409 says what DNS shows).
+       */
+      verify: (domainId: string) => call("POST", `/domains/${segment(domainId)}/verify`, Domain),
+      /** `DELETE /domains/:id`: a custom domain only; the app stops answering on it. */
+      delete: (domainId: string) => callVoid("DELETE", `/domains/${segment(domainId)}`),
     },
 
     /** Absolute URLs for things the browser opens itself: EventSource, the sign-in redirect. */
